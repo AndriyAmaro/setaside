@@ -59,7 +59,8 @@ export class Journal extends DurableObject {
   }
 }
 
-const journalOf = (env) => env.JOURNAL.get(env.JOURNAL.idFromName("statement"));
+// one journal per deployment: a redeploy names a fresh one (JOURNAL_NAME), so old cursors and rows never mix in
+const journalOf = (env) => env.JOURNAL.get(env.JOURNAL.idFromName(env.JOURNAL_NAME ?? "statement"));
 const tokensOf = (env) => JSON.parse(env.TOKENS);
 
 function clients(env) {
