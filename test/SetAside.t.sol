@@ -27,6 +27,15 @@ contract CalendarTest is LoopSim {
         assertEq(Calendar.next(202611), 202612);
     }
 
+    function test_every_month_from_1970_to_2100_starts_and_ends_where_the_calendar_says() public pure {
+        for (uint256 m = 197001; m <= 210012; m = Calendar.next(m)) {
+            uint256 start = Calendar.at(m, 1);
+            assertEq(Calendar.monthOf(start), m);
+            assertEq(Calendar.monthOf(Calendar.at(Calendar.next(m), 1) - 1), m, "the last second is still the month");
+            if (start > 0) assertEq(Calendar.monthOf(start - 1), Calendar.previous(m));
+        }
+    }
+
     function testFuzz_month_start_round_trips(uint256 day) public pure {
         day = bound(day, 0, 200 * 366); // 1970 to about 2170
         uint256 month = Calendar.monthOf(day * 1 days);
@@ -329,5 +338,259 @@ contract SetAsideTest is LoopSim {
         for (uint256 i = seen.length; i > 0; --i) {
             if (seen[i - 1].emitter == address(inbox) && seen[i - 1].topics[0] == topic) return seen[i - 1].topics[1];
         }
+    }
+
+    // ---------------------------------------------------------------- found by mutation testing (tools/mutate.py)
+
+    function _reconcileNow(uint16 tax, uint16 save, uint256 min) internal {
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(usdc);
+        uint16[] memory taxes = new uint16[](1);
+        taxes[0] = tax;
+        uint16[] memory saves = new uint16[](1);
+        saves[0] = save;
+        uint256[] memory mins = new uint256[](1);
+        mins[0] = min;
+        vm.prank(proxy);
+        inbox.reconcile(address(reactive), tokens, taxes, saves, mins);
+    }
+
+    function test_every_contract_refuses_a_zero_address_at_deployment() public {
+        // try/catch, not expectRevert: a reverted `new` under expectRevert ends the test before the next check
+        bytes4 zero = bytes4(keccak256("ZeroAddress()"));
+        IPayable p = IPayable(payable(proxy));
+        try new Inbox(p, address(reactive), taxTo, address(0), savingsTo) { fail(); } catch (bytes memory e) { assertEq(bytes4(e), zero); }
+        try new Inbox(p, address(reactive), taxTo, spendTo, address(0)) { fail(); } catch (bytes memory e) { assertEq(bytes4(e), zero); }
+        try new Reserve(address(0)) { fail(); } catch (bytes memory e) { assertEq(bytes4(e), zero); }
+    }
+
+    function test_a_rule_of_exactly_100_percent_splits_and_more_is_refused() public {
+        deal(address(usdc), address(inbox), 1000 * USDC);
+        vm.prank(proxy);
+        inbox.split(address(reactive), address(usdc), payer, 1000 * USDC, 8000, 2000, keccak256("all of it"));
+        assertEq(usdc.balanceOf(address(reserve)), 800 * USDC);
+        assertEq(usdc.balanceOf(spendTo), 0, "nothing left to spend, and that is fine");
+        deal(address(usdc), address(inbox), 1000 * USDC);
+        vm.prank(proxy);
+        inbox.split(address(reactive), address(usdc), payer, 1000 * USDC, 8000, 3000, keccak256("too much"));
+        _settle();
+        assertTrue(_saw(address(inbox), keccak256("SplitSkipped(bytes32,address,uint8)"), keccak256("too much")));
+        assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC);
+        vm.expectRevert(SetAsideReactive.BadRule.selector);
+        reactive.setRule(address(usdc), true, 8000, 2001, 10 * USDC);
+        reactive.setRule(address(usdc), true, 8000, 2000, 10 * USDC); // exactly 100% is a valid rule
+    }
+
+    function test_only_the_inbox_runs_its_own_transfers() public {
+        vm.expectRevert(Inbox.NotSelf.selector);
+        inbox.execute(address(usdc), 1, 0, 0);
+    }
+
+    function test_a_rule_without_tax_holds_nothing_in_the_reserve() public {
+        reactive.setRule(address(usdc), true, 0, 2000, 10 * USDC);
+        _pay(1000 * USDC);
+        assertEq(reserve.tokensOf(202611).length, 0);
+        assertFalse(_saw(address(reserve), keccak256("Held(uint256,address,uint256)"), bytes32(uint256(202611))));
+        assertEq(usdc.balanceOf(savingsTo), 200 * USDC);
+    }
+
+    function test_a_month_lists_each_token_once() public {
+        _pay(1000 * USDC);
+        assertEq(inbox.tokensOf(202611).length, 1);
+        _pay(500 * USDC);
+        _pay(300 * USDC);
+        assertEq(inbox.tokensOf(202611).length, 1);
+    }
+
+    function test_reconcile_takes_exactly_the_minimum_and_a_full_100_percent_rule_but_never_more() public {
+        deal(address(usdc), address(inbox), 10 * USDC); // exactly the dust limit
+        _reconcileNow(2750, 2000, 10 * USDC);
+        _reconcileNow(2750, 2000, 10 * USDC);
+        assertEq(usdc.balanceOf(address(reserve)), 2.75e6, "exactly the minimum is not dust");
+        deal(address(usdc), address(inbox), 100 * USDC);
+        _reconcileNow(8000, 3000, 0);
+        _reconcileNow(8000, 3000, 0);
+        assertEq(usdc.balanceOf(address(inbox)), 100 * USDC, "a rule over 100% splits nothing");
+        _reconcileNow(8000, 2000, 0);
+        assertEq(usdc.balanceOf(address(inbox)), 0, "exactly 100% is split");
+    }
+
+    function test_reconcile_with_nothing_in_the_inbox_books_nothing() public {
+        _reconcileNow(2750, 2000, 0);
+        _reconcileNow(2750, 2000, 0);
+        assertEq(inbox.tokensOf(202611).length, 0);
+    }
+
+    function test_a_due_month_is_released_at_the_first_second_of_the_20th() public {
+        _pay(1000 * USDC);
+        _tick(DEC_1 + 2 hours);
+        _tick(DEC_20); // 00:00:00 UTC on the due date
+        assertEq(usdc.balanceOf(taxTo), 275 * USDC);
+    }
+
+    function test_routes_can_never_be_zero_or_the_inbox_itself() public {
+        address s2 = makeAddr("spend2");
+        address v2 = makeAddr("save2");
+        vm.expectRevert(Inbox.ZeroAddress.selector);
+        inbox.setRoutes(address(0), v2);
+        vm.expectRevert(Inbox.ZeroAddress.selector);
+        inbox.setRoutes(s2, address(0));
+        vm.expectRevert(Inbox.ZeroAddress.selector);
+        inbox.setRoutes(address(inbox), v2);
+        vm.expectRevert(Inbox.ZeroAddress.selector);
+        inbox.setRoutes(s2, address(inbox));
+        inbox.setRoutes(s2, v2);
+        _pay(1000 * USDC);
+        assertEq(usdc.balanceOf(s2), 525 * USDC);
+        assertEq(usdc.balanceOf(v2), 200 * USDC);
+    }
+
+    function test_a_token_that_refuses_a_transfer_is_reported_and_its_money_stays_put() public {
+        RefusingToken bad = new RefusingToken(address(inbox)); // returns false on any transfer out of the Inbox
+        reactive.setRule(address(bad), true, 2750, 2000, 10 * USDC);
+        _settle();
+        bad.mint(payer, 1000 * USDC);
+        vm.prank(payer);
+        bad.transfer(address(inbox), 1000 * USDC);
+        _settle();
+        assertEq(bad.balanceOf(address(inbox)), 1000 * USDC, "nothing moved");
+        (uint128 income,,,) = inbox.totals(202611, address(bad));
+        assertEq(income, 0, "and nothing was booked");
+    }
+
+    function test_the_reserve_reverts_a_release_a_token_refuses() public {
+        RefusingToken bad = new RefusingToken(address(reserve)); // refuses only what leaves the Reserve
+        reactive.setRule(address(bad), true, 2750, 2000, 10 * USDC);
+        _settle();
+        bad.mint(payer, 1000 * USDC);
+        vm.prank(payer);
+        bad.transfer(address(inbox), 1000 * USDC);
+        _settle();
+        assertEq(bad.balanceOf(address(reserve)), 275 * USDC);
+        vm.warp(DEC_20);
+        vm.expectRevert(Reserve.TransferFailed.selector);
+        reserve.release(202611);
+    }
+
+    function test_rules_need_the_inbox_first() public {
+        SetAsideReactive fresh = new SetAsideReactive(CHAIN);
+        vm.expectRevert(SetAsideReactive.NoInbox.selector);
+        fresh.setRule(address(usdc), true, 2750, 2000, 0);
+    }
+
+    function test_forged_logs_never_tick_split_or_book_a_month() public {
+        IReactive.LogRecord memory r;
+        r.chainId = block.chainid; // a clock topic, but not from the system's clock
+        r.contractAddress = makeAddr("fake clock");
+        r.topic0 = reactive.CRON10000_TOPIC();
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
+        r.chainId = 1; // the clock's address and topic, from another chain
+        r.contractAddress = reactive.CRON_SOURCE();
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
+        r.contractAddress = address(inbox); // the Inbox's event, from another chain
+        r.topic0 = reactive.SET_ASIDE_TOPIC();
+        r.topic3 = 202612;
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
+        r.chainId = CHAIN; // a transfer of a ruled token to someone else
+        r.contractAddress = address(usdc);
+        r.topic0 = reactive.TRANSFER_TOPIC();
+        r.topic1 = uint256(uint160(payer));
+        r.topic2 = uint256(uint160(makeAddr("someone else")));
+        r.data = abi.encode(uint256(1000 * USDC));
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
+        assertEq(reactive.pendingMonths().length, 0);
+    }
+
+    function test_a_payment_of_exactly_the_minimum_is_split() public {
+        _pay(10 * USDC);
+        assertEq(usdc.balanceOf(address(reserve)), 2.75e6);
+    }
+
+    function test_with_every_rule_off_a_tick_costs_no_callback() public {
+        reactive.setRule(address(usdc), false, 2750, 2000, 10 * USDC);
+        uint256 callbacks = callbacksDelivered;
+        _tick(NOV_12 + 3 hours);
+        assertEq(callbacksDelivered, callbacks);
+    }
+
+    function test_each_month_with_a_reserve_is_pending_until_released() public {
+        _pay(1000 * USDC);
+        vm.warp(DEC_1 + 1 hours);
+        _pay(1000 * USDC);
+        assertEq(reactive.pendingMonths().length, 2, "November and December");
+    }
+
+    function test_a_release_confirmed_twice_leaves_the_reactive_contract_working() public {
+        _pay(1000 * USDC);
+        _tick(DEC_1 + 2 hours);
+        _tick(DEC_20 + 2 hours);
+        assertEq(reactive.pendingMonths().length, 0);
+        vm.prank(proxy); // the same release delivered again: the Inbox confirms an empty release
+        inbox.release(address(reactive), 202611);
+        _settle(); // the reactive contract drops a month it no longer has, without reverting
+        _pay(1000 * USDC);
+        assertEq(reactive.pendingMonths().length, 1, "and the next payment still lands");
+    }
+
+    function test_the_test_dollar_behaves_like_an_erc20() public {
+        address spender = makeAddr("spender");
+        vm.prank(payer);
+        vm.expectRevert(TestUSDC.NotOwner.selector);
+        usdc.mint(payer, 1);
+        usdc.mint(payer, 300 * USDC);
+        vm.prank(payer);
+        vm.expectRevert(TestUSDC.InsufficientBalance.selector);
+        usdc.transfer(spender, 301 * USDC);
+        vm.prank(payer);
+        usdc.approve(spender, 100 * USDC);
+        vm.prank(spender);
+        usdc.transferFrom(payer, spender, 100 * USDC); // exactly the allowance
+        assertEq(usdc.allowance(payer, spender), 0);
+        vm.prank(spender);
+        vm.expectRevert(TestUSDC.InsufficientAllowance.selector);
+        usdc.transferFrom(payer, spender, 1);
+        vm.prank(payer);
+        usdc.approve(spender, 150 * USDC);
+        vm.prank(spender);
+        usdc.transferFrom(payer, spender, 50 * USDC);
+        assertEq(usdc.allowance(payer, spender), 100 * USDC, "a finite allowance goes down");
+        vm.prank(payer);
+        usdc.approve(spender, type(uint256).max);
+        vm.prank(spender);
+        usdc.transferFrom(payer, spender, 10 * USDC);
+        assertEq(usdc.allowance(payer, spender), type(uint256).max, "an unlimited one stays unlimited");
+    }
+}
+
+/// @notice A token that returns false, instead of reverting, on any transfer out of one address (`refuses`).
+contract RefusingToken {
+    event Transfer(address indexed from, address indexed to, uint256 value);
+
+    address public immutable refuses;
+    mapping(address => uint256) public balanceOf;
+
+    constructor(address refuses_) {
+        refuses = refuses_;
+    }
+
+    function mint(address to, uint256 value) external {
+        balanceOf[to] += value;
+        emit Transfer(address(0), to, value);
+    }
+
+    function transfer(address to, uint256 value) external returns (bool) {
+        if (msg.sender == refuses || balanceOf[msg.sender] < value) return false;
+        balanceOf[msg.sender] -= value;
+        balanceOf[to] += value;
+        emit Transfer(msg.sender, to, value);
+        return true;
     }
 }
