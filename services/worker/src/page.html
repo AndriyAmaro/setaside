@@ -178,7 +178,7 @@ function renderLast() {
       p.loopS !== null && el("div", { class: "muted" }, `split ${p.loopS.toFixed(1)} s after it landed, with no server in the way`)),
     el("div", { class: "bar", role: "img", "aria-label": `Split: ${pct(p.tax)} tax, ${pct(p.saved)} savings, ${pct(p.spent)} spending` },
       el("div", { class: "tax grow", style: `width:${pct(p.tax)}` }, pct(p.tax)),
-      el("div", { class: "save grow", style: `width:${pct(p.saved)};animation-delay:120ms` }, p.saved ? pct(p.saved) : ""),
+      p.saved > 0 && el("div", { class: "save grow", style: `width:${pct(p.saved)};animation-delay:120ms` }, pct(p.saved)),
       el("div", { class: "spend grow", style: `width:${pct(p.spent)};animation-delay:240ms` }, pct(p.spent))),
     el("div", { class: "legend" },
       part("tax", "Tax, locked", p.tax, due ? `until ${when(due, true)}` : null),
