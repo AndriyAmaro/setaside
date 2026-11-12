@@ -211,6 +211,7 @@ async function record(env, when) {
   const snapshot = {
     at: now, ...statement, ptax: rates.ptax, ptaxDates: rates.ptaxDates,
     contracts: { reactive: env.REACTIVE, inbox: env.INBOX, reserve: env.RESERVE, testUsdc: env.TEST_USDC, taxTo: env.TAX_TO, savingsTo: env.SAVINGS_TO },
+    tryIt: env.FAUCET === "true", // the test dollar has a faucet (v2), so visitors can pay the Inbox themselves
     money: { reactiveLreact: ether(f.reactive), reactiveDebt: ether(f.reactiveDebt), inboxEth: ether(f.inbox), inboxDebt: ether(f.inboxDebt), walletLreact: ether(f.lasnaWallet), walletEth: ether(f.baseWallet) },
   };
   await journal.put("snapshot", JSON.stringify(snapshot));

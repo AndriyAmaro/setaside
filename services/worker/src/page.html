@@ -46,6 +46,8 @@ section { margin-top: 3rem; }
 .inbox { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 1rem; }
 .inbox .addr { font-weight: 600; }
 button { font: inherit; font-weight: 500; color: var(--card); background: var(--ink); border: 0; border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.try-steps { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
 
 /* The split: the memorable thing. One payment, cut into its three parts. */
 .split-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; align-items: baseline; }
@@ -105,6 +107,19 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
       <button type="button" id="copy">Copy address</button>
     </div>
   </header>
+
+  <section aria-labelledby="try-title" id="try" hidden>
+    <h2 id="try-title">Try it with your own wallet</h2>
+    <div class="card">
+      <p>Take 100 test dollars from the faucet and pay them to the Inbox. The reactive contract splits the payment about a second and a half later, and this box finds the split on-chain as soon as it lands. You need a browser wallet on Base Sepolia with a little test ETH for gas.</p>
+      <div class="try-steps">
+        <button type="button" id="try-connect">Connect wallet</button>
+        <button type="button" id="try-faucet" disabled>Get 100 tUSDC</button>
+        <button type="button" id="try-pay" disabled>Pay 100 tUSDC to the Inbox</button>
+      </div>
+      <p class="small" id="try-status" aria-live="polite"></p>
+    </div>
+  </section>
 
   <section aria-labelledby="last-title">
     <h2 id="last-title">The last payment</h2>
@@ -262,12 +277,101 @@ async function load() {
     const first = data === null;
     data = body;
     document.getElementById("inbox-addr").textContent = data.contracts.inbox;
+    document.getElementById("try").hidden = !data.tryIt;
     renderFresh(); renderMonths(); renderPayments(); renderAlone();
     if (first || !document.querySelector(".bar")) renderLast();
   } catch (err) {
     document.getElementById("fresh").replaceChildren(el("span", { class: "stale" }, `Could not read the statement (${err.message}). Retrying in a minute.`));
   }
 }
+// ---------------------------------------------------------------- try it: the visitor's wallet pays the Inbox
+// Every call goes through the visitor's own wallet (window.ethereum), only after a click; nothing is signed here.
+const BASE_SEPOLIA = "0x14a34";
+const SET_ASIDE_TOPIC = "0xe5274d2357fc3fe6d8d1053f81d426786483c4796bb0ff38ac19163835948ea7";
+let account = null;
+const say = (...kids) => document.getElementById("try-status").replaceChildren(...kids);
+const wallet = (method, params = []) => window.ethereum.request({ method, params });
+const word = (hex) => hex.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const walletError = (err) => (err?.code === 4001 ? "Cancelled in the wallet." : (err?.message ?? String(err)));
+
+async function connect() {
+  if (!window.ethereum) { say("No browser wallet found: install one (MetaMask, Rabby) to try it."); return; }
+  try {
+    [account] = await wallet("eth_requestAccounts");
+    try {
+      await wallet("wallet_switchEthereumChain", [{ chainId: BASE_SEPOLIA }]);
+    } catch (err) {
+      if (err?.code !== 4902) throw err;
+      await wallet("wallet_addEthereumChain", [{ chainId: BASE_SEPOLIA, chainName: "Base Sepolia", rpcUrls: ["https://sepolia.base.org"],
+        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: ["https://sepolia.basescan.org"] }]);
+    }
+    document.getElementById("try-faucet").disabled = false;
+    document.getElementById("try-pay").disabled = false;
+    say(`Connected as ${short(account)} on Base Sepolia.`);
+  } catch (err) {
+    say(walletError(err));
+  }
+}
+
+async function sendAndWait(to, input, what) {
+  say(`${what}: confirm it in your wallet.`);
+  const hash = await wallet("eth_sendTransaction", [{ from: account, to, data: input }]);
+  say(`${what}: sent, waiting for its block.`);
+  for (let i = 0; i < 60; i++) {
+    const receipt = await wallet("eth_getTransactionReceipt", [hash]);
+    if (receipt) {
+      if (receipt.status !== "0x1") throw new Error(`${what} reverted (${hash})`);
+      return { hash, block: parseInt(receipt.blockNumber, 16) };
+    }
+    await pause(1000);
+  }
+  throw new Error(`${what} was not mined within a minute (${hash})`);
+}
+
+async function faucet() {
+  try {
+    const { hash } = await sendAndWait(data.contracts.testUsdc, "0xde5f72fd", "Faucet");
+    say("100 tUSDC are in your wallet. ", tx("base", hash, "See the transaction"));
+  } catch (err) {
+    say(`${walletError(err)} The faucet gives 100 tUSDC a day per address.`);
+  }
+}
+
+/** The SetAside event that split this visitor's payment, read from the Inbox's logs through the wallet. */
+async function findSplit(fromBlock) {
+  for (let i = 0; i < 90; i++) {
+    const logs = await wallet("eth_getLogs", [{ address: data.contracts.inbox, fromBlock: "0x" + fromBlock.toString(16), toBlock: "latest",
+      topics: [SET_ASIDE_TOPIC, null, "0x" + word(data.contracts.testUsdc)] }]);
+    const mine = logs.find((l) => "0x" + l.data.slice(26, 66) === account.toLowerCase());
+    if (mine) return mine;
+    await pause(1000);
+  }
+  return null;
+}
+
+async function pay() {
+  try {
+    const amount = (100n * 10n ** 6n).toString(16);
+    const paid = await sendAndWait(data.contracts.testUsdc, "0xa9059cbb" + word(data.contracts.inbox) + word(amount), "Payment");
+    say(`Paid at block ${paid.block.toLocaleString("en-US")}. Waiting for the reactive contract to split it.`);
+    const split = await findSplit(paid.block);
+    if (!split) { say("Paid, but no split within 90 seconds. ", tx("base", paid.hash, "Your payment"), " The next clock tick reconciles it."); return; }
+    const w = (i) => Number(BigInt("0x" + split.data.slice(2 + 64 * i, 66 + 64 * i))) / 1e6;
+    const blocks = parseInt(split.blockNumber, 16) - paid.block;
+    say(el("strong", {}, `Split ${blocks} blocks (${(blocks * 0.2).toFixed(1)} s) after your payment`),
+      `: ${num(w(2))} tUSDC locked as tax, ${num(w(3))} saved, ${num(w(4))} to spend. `,
+      tx("base", paid.hash, "payment"), ", ", tx("base", split.transactionHash, "split"),
+      ". The statement below shows it within five minutes.");
+  } catch (err) {
+    say(walletError(err));
+  }
+}
+
+document.getElementById("try-connect").addEventListener("click", connect);
+document.getElementById("try-faucet").addEventListener("click", faucet);
+document.getElementById("try-pay").addEventListener("click", pay);
+
 document.getElementById("copy").addEventListener("click", async (e) => {
   try { await navigator.clipboard.writeText(data.contracts.inbox); e.target.textContent = "Copied"; }
   catch { e.target.textContent = "Select the address to copy it"; }
