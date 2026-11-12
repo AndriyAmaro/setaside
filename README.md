@@ -7,6 +7,7 @@
 [![Track: Set It and Forget It](https://img.shields.io/badge/track-Set%20It%20and%20Forget%20It-12806f)](#why-this-needs-a-reactive-contract)
 [![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123)
 [![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266)
+[![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
 [![Foundry tests: 43 passing](https://img.shields.io/badge/Foundry%20tests-43%20passing-23784a)](#tested-like-it-matters)
 [![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
