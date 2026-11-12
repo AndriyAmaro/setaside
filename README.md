@@ -179,7 +179,8 @@ to the Inbox, and the split lands about a second later; the statement page shows
 ## What it costs
 
 Each payment is one reactive transaction to decide, one callback to split, and one reactive transaction to confirm;
-each clock tick is one reactive transaction (about 8 a day) and one reconcile callback. A first split of the month
+each clock tick is one reactive transaction (about 8 a day) and one reconcile callback. Measured on Lasna: a tick
+costs 0.0153 lREACT and a payment about 0.029 lREACT, so the clock alone needs about 0.12 lREACT a day. A first split of the month
 uses under 400k gas (a test keeps it there). Lessons from the first deployment
 ([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the
 callback's gas limit for itself (of 500k, the split received about 318k and ran out after its transfers), so the
