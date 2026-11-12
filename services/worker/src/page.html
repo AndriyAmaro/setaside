@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SetAside Statement</title>
+<meta name="description" content="SetAside: every payment to the Inbox is split by a Reactive Network contract the moment it lands: tax locked until it is due, savings, spending. The statement in reais, for the accountant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f1f4f8; --card: #ffffff; --ink: #14202e; --ink-2: #536274; --rule: #d6dde6;
+  --tax: #3b3f9e; --save: #12806f; --spend: #b5730d; --warn: #8a5a00; --warn-bg: #fbf0d6;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141b; --card: #161d27; --ink: #e6ebf1; --ink-2: #9aa7b6; --rule: #2a3442;
+    --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141b; --card: #161d27; --ink: #e6ebf1; --ink-2: #9aa7b6; --rule: #2a3442;
+  --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.55 "Public Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 64rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: 0.2em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--tax); outline-offset: 2px; border-radius: 2px; }
+h1, h2 { font-family: "Bricolage Grotesque", "Public Sans", sans-serif; font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-size: 2.5rem; line-height: 1.05; margin: 0 0 0.5rem; }
+h2 { font-size: 1.375rem; margin: 0 0 0.35rem; }
+p { margin: 0 0 1rem; max-width: 64ch; }
+.lede { font-size: 1.125rem; color: var(--ink-2); }
+.muted { color: var(--ink-2); }
+.small { font-size: 0.8125rem; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.875em; overflow-wrap: anywhere; }
+section { margin-top: 3rem; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1.1rem 1.25rem; }
+.stale { background: var(--warn-bg); color: var(--warn); padding: 0.5rem 0.75rem; border-radius: 6px; display: inline-block; }
+.inbox { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 1rem; }
+.inbox .addr { font-weight: 600; }
+button { font: inherit; font-weight: 500; color: var(--card); background: var(--ink); border: 0; border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+
+/* The split: the memorable thing. One payment, cut into its three parts. */
+.split-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; align-items: baseline; }
+.split-amount { font-family: "Bricolage Grotesque", sans-serif; font-size: 2rem; font-weight: 600; }
+.bar { display: flex; height: 3.25rem; border-radius: 8px; overflow: hidden; margin: 1rem 0 0.75rem; }
+.bar > div { display: flex; align-items: center; padding: 0 0.75rem; color: #fff; font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; }
+.bar .tax { background: var(--tax); }
+.bar .save { background: var(--save); }
+.bar .spend { background: var(--spend); }
+:root[data-theme="dark"] .bar > div, .bar > div { text-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.legend .k { font-size: 0.8125rem; color: var(--ink-2); }
+.legend .v { font-weight: 600; }
+.legend .tax .k::before, .legend .save .k::before, .legend .spend .k::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin-right: 0.35rem; }
+.legend .tax .k::before { background: var(--tax); }
+.legend .save .k::before { background: var(--save); }
+.legend .spend .k::before { background: var(--spend); }
+.grow { animation: grow 600ms ease-out both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .grow { animation: none; } }
+
+.months { display: grid; gap: 1rem; margin-top: 1rem; }
+.month-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; align-items: baseline; margin-bottom: 0.5rem; }
+.month-head h3 { margin: 0; font-size: 1.125rem; }
+.state { font-size: 0.875rem; font-weight: 500; }
+dl.kv { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem 1.25rem; }
+dl.kv div { border-top: 1px solid var(--rule); padding-top: 0.4rem; }
+dl.kv dt { font-size: 0.8125rem; color: var(--ink-2); }
+dl.kv dd { margin: 0; font-weight: 600; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); margin-top: 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+th, td { text-align: left; padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 500; color: var(--ink-2); font-size: 0.8125rem; }
+td.n, th.n { text-align: right; }
+tbody tr:last-child td { border-bottom: 0; }
+ol.steps { margin: 0.25rem 0 0; padding-left: 1.2rem; font-size: 0.875rem; }
+.card h3 { margin: 0 0 0.4rem; font-size: 1.0625rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+footer { margin-top: 4rem; font-size: 0.8125rem; color: var(--ink-2); }
+@media (max-width: 40rem) {
+  h1 { font-size: 2rem; }
+  .legend { grid-template-columns: 1fr; gap: 0.4rem; }
+  .bar { height: 2.5rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SetAside</h1>
+    <p class="lede">My hackathon prizes arrive in crypto, on different chains, and part of each one belongs to the tax office. So every payment to my inbox is split the moment it lands, by a Reactive Network contract: the tax is locked until it is due, a share goes to savings, the rest is mine to spend.</p>
+    <p class="small muted" id="fresh" aria-live="polite">Reading the chains…</p>
+    <div class="inbox card">
+      <span class="muted">Pay me here (Base Sepolia):</span>
+      <span class="addr mono" id="inbox-addr"></span>
+      <button type="button" id="copy">Copy address</button>
+    </div>
+  </header>
+
+  <section aria-labelledby="last-title">
+    <h2 id="last-title">The last payment</h2>
+    <div class="card" id="last"><p class="muted">No payment yet.</p></div>
+  </section>
+
+  <section aria-labelledby="months-title">
+    <h2 id="months-title">Month by month</h2>
+    <p class="muted">Each month's tax reserve stays locked until the 20th of the next month (the tax is due by its last business day). On the first clock tick of a month, the reactive contract puts the last month's statement on-chain; on the first tick after the 20th, it releases the reserve to the tax address.</p>
+    <div class="months" id="months"></div>
+  </section>
+
+  <section aria-labelledby="pay-title">
+    <h2 id="pay-title">Every payment</h2>
+    <p class="muted">Reais at the Central Bank's PTAX dollar buy rate for the last business day of the first half of the previous month, the rule for income received in foreign currency. For my accountant; not tax advice.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th scope="col">Received (UTC)</th><th scope="col">From</th><th scope="col" class="n">Amount</th>
+          <th scope="col" class="n">Tax locked</th><th scope="col" class="n">Saved</th><th scope="col" class="n">Spending</th>
+          <th scope="col" class="n">In reais</th><th scope="col" class="n">Split after</th><th scope="col">Transactions</th>
+        </tr></thead>
+        <tbody id="payments"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="alone-title">
+    <h2 id="alone-title">How it runs without me</h2>
+    <div class="grid" id="alone"></div>
+  </section>
+
+  <footer>Testnet demo with a test dollar (tUSDC): Base Sepolia and Reactive Lasna. Built for the Reactive Omni Buildathon. Raw data: <a href="/api/statement">/api/statement</a>.</footer>
+</main>
+<script>
+"use strict";
+const EXPLORER = { base: "https://sepolia.basescan.org/", lasna: "https://lasna.reactscan.net/" };
+let data = null;
+
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) node.append(kid);
+  return node;
+}
+const num = (n, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: d });
+const brl = (n) => n === null || n === undefined ? "rate pending" : "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const when = (t, date) => new Date(t * 1000).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", ...(date ? {} : { hour: "2-digit", minute: "2-digit" }) }) + (date ? "" : " UTC");
+const monthName = (m) => new Date(Date.UTC(Math.floor(m / 100), m % 100 - 1, 1)).toLocaleString("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
+const short = (h) => h.slice(0, 6) + "…" + h.slice(-4);
+const tx = (chain, hash, label) => el("a", { href: EXPLORER[chain] + "tx/" + hash, target: "_blank", rel: "noopener", class: "mono" }, label ?? short(hash));
+const addr = (chain, a) => el("a", { href: EXPLORER[chain] + "address/" + a, target: "_blank", rel: "noopener", class: "mono" }, a);
+const ago = (s) => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
+
+function renderLast() {
+  const p = data.incomes.find((x) => x.splitTx);
+  const node = document.getElementById("last");
+  if (!p) { node.replaceChildren(el("p", { class: "muted" }, "No payment yet. Pay any amount of tUSDC or ETH to the address above.")); return; }
+  const pct = (x) => (100 * x / p.amount).toFixed(2) + "%";
+  const due = data.months.find((m) => m.month === p.month)?.dueAt;
+  const part = (cls, label, x, extra) => el("div", { class: cls }, el("div", { class: "k" }, label), el("div", { class: "v" }, `${num(x)} ${p.symbol}`), extra && el("div", { class: "small muted" }, extra));
+  node.replaceChildren(
+    el("div", { class: "split-head" },
+      el("div", {}, el("div", { class: "split-amount" }, `${num(p.amount)} ${p.symbol}`), el("div", { class: "muted" }, `from ${short(p.payer ?? "")} on ${when(p.receivedAt ?? p.splitAt)}${p.brl !== null ? `, ${brl(p.brl)}` : ""}`)),
+      p.loopS !== null && el("div", { class: "muted" }, `split ${p.loopS.toFixed(1)} s after it landed, with no server in the way`)),
+    el("div", { class: "bar", role: "img", "aria-label": `Split: ${pct(p.tax)} tax, ${pct(p.saved)} savings, ${pct(p.spent)} spending` },
+      el("div", { class: "tax grow", style: `width:${pct(p.tax)}` }, pct(p.tax)),
+      el("div", { class: "save grow", style: `width:${pct(p.saved)};animation-delay:120ms` }, p.saved ? pct(p.saved) : ""),
+      el("div", { class: "spend grow", style: `width:${pct(p.spent)};animation-delay:240ms` }, pct(p.spent))),
+    el("div", { class: "legend" },
+      part("tax", "Tax, locked", p.tax, due ? `until ${when(due, true)}` : null),
+      part("save", "Savings", p.saved, null),
+      part("spend", "Spending", p.spent, null)),
+    el("ol", { class: "steps" }, p.steps.map((s) => el("li", {}, `${s.what} (${s.chain === "lasna" ? "Reactive Lasna" : "Base Sepolia"}, block ${s.block.toLocaleString("en-US")}) `, tx(s.chain, s.tx)))));
+}
+
+function renderMonths() {
+  const node = document.getElementById("months");
+  if (!data.months.length) { node.replaceChildren(el("p", { class: "muted" }, "No month yet.")); return; }
+  node.replaceChildren(...data.months.map((m) => {
+    const lines = Object.values(m.lines);
+    const sum = (k) => lines.reduce((a, l) => a + l[k], 0);
+    const amounts = (k) => lines.map((l) => `${num(l[k])} ${l.symbol}`).join(", ") || "none";
+    const rate = data.ptaxDates?.[m.month];
+    return el("div", { class: "card" },
+      el("div", { class: "month-head" },
+        el("h3", {}, monthName(m.month)),
+        el("span", { class: "state" }, m.state === "released" ? "Reserve released" : m.state.startsWith("due") ? "Due: released on the next clock tick" : m.closed ? `Closed; reserve locked until ${when(m.dueAt, true)}` : `Open; reserve locked until ${when(m.dueAt, true)}`)),
+      el("dl", { class: "kv" },
+        el("div", {}, el("dt", {}, "Income"), el("dd", {}, amounts("income"))),
+        el("div", {}, el("dt", {}, "Income in reais"), el("dd", {}, lines.length ? brl(sum("brl")) : "R$ 0,00")),
+        el("div", {}, el("dt", {}, "Tax locked"), el("dd", {}, amounts("tax"))),
+        el("div", {}, el("dt", {}, "Tax locked in reais"), el("dd", {}, lines.length ? brl(sum("brlTax")) : "R$ 0,00")),
+        el("div", {}, el("dt", {}, "Saved"), el("dd", {}, amounts("saved"))),
+        el("div", {}, el("dt", {}, "Payments"), el("dd", {}, String(sum("count"))))),
+      el("p", { class: "small muted", style: "margin:0.75rem 0 0" },
+        rate ? `Dollar at R$ ${data.ptax?.[m.month] ?? ""} (PTAX buy, ${rate}). ` : "",
+        m.closedTx ? el("span", {}, "Statement on-chain: ", tx("base", m.closedTx), ". ") : "",
+        m.releasedTx ? el("span", {}, "Released: ", tx("base", m.releasedTx), ". ") : "",
+        el("a", { href: `/statement/${m.month}.csv` }, "Download the CSV for the accountant")));
+  }));
+}
+
+function renderPayments() {
+  const rows = data.incomes.map((p) => el("tr", {},
+    el("td", {}, when(p.receivedAt ?? p.splitAt)),
+    el("td", {}, p.payer ? short(p.payer) : ""),
+    el("td", { class: "n" }, `${num(p.amount)} ${p.symbol}`),
+    el("td", { class: "n" }, p.tax === undefined ? (p.skipped ?? "pending") : num(p.tax)),
+    el("td", { class: "n" }, p.saved === undefined ? "" : num(p.saved)),
+    el("td", { class: "n" }, p.spent === undefined ? "" : num(p.spent)),
+    el("td", { class: "n" }, brl(p.brl)),
+    el("td", { class: "n" }, p.loopS === null ? "" : `${p.loopS.toFixed(1)} s`),
+    el("td", {}, p.paidTx && tx("base", p.paidTx, "paid"), p.paidTx && p.splitTx ? ", " : "", p.splitTx && tx("base", p.splitTx, "split"))));
+  document.getElementById("payments").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: "9", class: "muted" }, "No payment yet."))]));
+}
+
+function renderAlone() {
+  const c = data.contracts, m = data.money, r = data.rules;
+  const rule = (t, label) => r[t] ? `${label}: ${r[t].taxBps / 100}% tax${r[t].saveBps ? `, ${r[t].saveBps / 100}% savings` : ""}, under ${num(r[t].min, 6)} is dust` : null;
+  document.getElementById("alone").replaceChildren(
+    el("div", { class: "card" }, el("h3", {}, "My rules, on Reactive Lasna"),
+      el("p", { class: "small" }, [rule(c.testUsdc.toLowerCase(), "tUSDC"), rule("0x0000000000000000000000000000000000000000", "ETH")].filter(Boolean).join(". ") + "."),
+      el("p", { class: "small muted", style: "margin:0" }, "Reactive contract: ", addr("lasna", c.reactive))),
+    el("div", { class: "card" }, el("h3", {}, "The network's clock"),
+      el("p", { class: "small" }, data.lastTick ? `${data.ticks} ticks so far; the last ${ago(data.at - data.lastTick.time)} ago (${when(data.lastTick.time)}), with ${data.lastTick.pending} month(s) holding a reserve. A tick comes about every 2.8 hours (Cron10000).` : "Waiting for the first tick (about every 2.8 hours)."),
+      el("p", { class: "small muted", style: "margin:0" }, "No cron job of mine: the ticks are Reactive Network events.")),
+    el("div", { class: "card" }, el("h3", {}, "The reserve"),
+      el("p", { class: "small" }, "No owner, one rule: nothing leaves before the due date, and only to the tax address fixed when it was deployed. Not even I can take it early."),
+      el("p", { class: "small muted", style: "margin:0" }, "Reserve: ", addr("base", c.reserve), el("br", {}), "Tax address: ", addr("base", c.taxTo))),
+    el("div", { class: "card" }, el("h3", {}, "Kept funded"),
+      el("p", { class: "small" }, `Reactive contract ${m.reactiveLreact.toFixed(4)} lREACT${m.reactiveDebt > 0 ? `, debt ${m.reactiveDebt}` : ", no debt"}. Inbox ${m.inboxEth.toFixed(5)} ETH for callbacks${m.inboxDebt > 0 ? `, debt ${m.inboxDebt}` : ", no debt"}. A Worker tops both up when they run low.`),
+      el("p", { class: "small muted", style: "margin:0" }, "Inbox: ", addr("base", c.inbox))));
+}
+
+function renderFresh() {
+  const age = Math.max(0, Math.floor(Date.now() / 1000) - data.at);
+  document.getElementById("fresh").replaceChildren(age > 900
+    ? el("span", { class: "stale" }, `This page's data is ${ago(age)} old; the chains are the source of truth.`)
+    : `Read from Base Sepolia and Reactive Lasna ${ago(age)} ago.`);
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/statement", { cache: "no-store" });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? res.status);
+    const first = data === null;
+    data = body;
+    document.getElementById("inbox-addr").textContent = data.contracts.inbox;
+    renderFresh(); renderMonths(); renderPayments(); renderAlone();
+    if (first || !document.querySelector(".bar")) renderLast();
+  } catch (err) {
+    document.getElementById("fresh").replaceChildren(el("span", { class: "stale" }, `Could not read the statement (${err.message}). Retrying in a minute.`));
+  }
+}
+document.getElementById("copy").addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText(data.contracts.inbox); e.target.textContent = "Copied"; }
+  catch { e.target.textContent = "Select the address to copy it"; }
+});
+load();
+setInterval(load, 60000);
+setInterval(() => data && renderFresh(), 10000);
+</script>
+</body>
+</html>
