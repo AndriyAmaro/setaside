@@ -2,7 +2,8 @@
 pragma solidity ^0.8.29;
 
 /// @title TestUSDC
-/// @notice A 6-decimal test dollar for testnets, minted by its owner to play the payer of a prize. Not a real token.
+/// @notice A 6-decimal test dollar for testnets, minted by its owner to play the payer of a prize, and by anyone
+///         through `faucet` (100 a day per address) to try SetAside by paying the Inbox. Not a real token.
 contract TestUSDC {
     string public constant name = "Test USDC (SetAside demo)";
     string public constant symbol = "tUSDC";
@@ -14,11 +15,16 @@ contract TestUSDC {
     error NotOwner();
     error InsufficientBalance();
     error InsufficientAllowance();
+    error FaucetCooldown(uint256 nextAt);
+
+    uint256 public constant FAUCET_AMOUNT = 100e6;
+    uint256 public constant FAUCET_COOLDOWN = 1 days;
 
     address public immutable owner;
     uint256 public totalSupply;
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
+    mapping(address => uint256) public lastFaucet;
 
     constructor() {
         owner = msg.sender;
@@ -26,6 +32,18 @@ contract TestUSDC {
 
     function mint(address to, uint256 value) external {
         if (msg.sender != owner) revert NotOwner();
+        _mint(to, value);
+    }
+
+    /// @notice 100 tUSDC to the caller, once a day per address: enough to pay the Inbox and watch the split.
+    function faucet() external {
+        uint256 nextAt = lastFaucet[msg.sender] + FAUCET_COOLDOWN;
+        if (lastFaucet[msg.sender] != 0 && block.timestamp < nextAt) revert FaucetCooldown(nextAt);
+        lastFaucet[msg.sender] = block.timestamp;
+        _mint(msg.sender, FAUCET_AMOUNT);
+    }
+
+    function _mint(address to, uint256 value) private {
         totalSupply += value;
         balanceOf[to] += value;
         emit Transfer(address(0), to, value);

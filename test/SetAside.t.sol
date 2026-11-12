@@ -166,6 +166,71 @@ contract SetAsideTest is LoopSim {
 
     // ---------------------------------------------------------------- the clock
 
+    function test_anyone_can_take_100_tusdc_a_day_from_the_faucet_and_pay_the_inbox() public {
+        address judge = makeAddr("judge");
+        vm.startPrank(judge);
+        usdc.faucet();
+        vm.expectRevert(abi.encodeWithSelector(TestUSDC.FaucetCooldown.selector, NOV_12 + 1 days));
+        usdc.faucet();
+        usdc.transfer(address(inbox), 100 * USDC);
+        vm.stopPrank();
+        _settle();
+        assertEq(usdc.balanceOf(address(reserve)), 27.5e6, "split like any payment");
+        vm.warp(NOV_12 + 1 days);
+        vm.prank(judge);
+        usdc.faucet();
+        assertEq(usdc.balanceOf(judge), 100 * USDC);
+    }
+
+    // ---------------------------------------------------------------- payments the reactive contract missed
+
+    function test_a_payment_missed_while_the_reactive_contract_was_paused_is_split_on_a_later_tick() public {
+        deal(address(usdc), address(inbox), 1000 * USDC); // the Transfer landed while no event reached the contract
+        _tick(NOV_12 + 3 hours);
+        assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC, "the first tick only notes the balance");
+        _tick(NOV_12 + 6 hours);
+        assertEq(usdc.balanceOf(address(inbox)), 0);
+        assertEq(usdc.balanceOf(address(reserve)), 275 * USDC);
+        assertEq(usdc.balanceOf(savingsTo), 200 * USDC);
+        assertEq(usdc.balanceOf(spendTo), 525 * USDC);
+        (uint128 income,,,) = inbox.totals(202611, address(usdc));
+        assertEq(income, 1000 * USDC, "booked in the month like any split");
+        assertEq(reactive.pendingMonths().length, 1, "and its reserve is released when due");
+    }
+
+    function test_a_fresh_payment_is_never_reconciled_so_its_own_split_still_lands() public {
+        deal(address(usdc), address(inbox), 1000 * USDC); // landed; its split callback is still on its way
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(usdc);
+        uint16[] memory tax = new uint16[](1);
+        tax[0] = 2750;
+        uint16[] memory save = new uint16[](1);
+        save[0] = 2000;
+        uint256[] memory min = new uint256[](1);
+        min[0] = 10 * USDC;
+        vm.prank(proxy);
+        inbox.reconcile(address(reactive), tokens, tax, save, min); // a tick in between: the money is not a tick old
+        assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC);
+        vm.prank(proxy);
+        inbox.split(address(reactive), address(usdc), payer, 1000 * USDC, 2750, 2000, keccak256("the payment"));
+        assertEq(usdc.balanceOf(address(reserve)), 275 * USDC, "split once, by its own callback");
+        vm.prank(proxy);
+        inbox.reconcile(address(reactive), tokens, tax, save, min);
+        assertEq(usdc.balanceOf(address(reserve)), 275 * USDC, "and not again by the next tick");
+    }
+
+    function test_dust_and_tokens_with_the_rule_off_are_left_for_the_owner() public {
+        deal(address(usdc), address(inbox), 5 * USDC); // under the 10 USDC dust limit
+        _tick(NOV_12 + 3 hours);
+        _tick(NOV_12 + 6 hours);
+        assertEq(usdc.balanceOf(address(inbox)), 5 * USDC);
+        reactive.setRule(address(usdc), false, 2750, 2000, 10 * USDC);
+        deal(address(usdc), address(inbox), 1000 * USDC);
+        _tick(NOV_12 + 9 hours);
+        _tick(NOV_12 + 12 hours);
+        assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC);
+    }
+
     function test_on_the_first_tick_of_a_month_the_last_month_statement_goes_on_chain() public {
         _pay(1000 * USDC);
         _pay(500 * USDC);
@@ -177,7 +242,7 @@ contract SetAsideTest is LoopSim {
         assertTrue(_saw(address(inbox), keccak256("StatementLine(uint256,address,uint256,uint256,uint256,uint256)"), bytes32(uint256(202611))));
         uint256 callbacks = callbacksDelivered;
         _tick(DEC_1 + 5 hours);
-        assertEq(callbacksDelivered, callbacks, "closed once");
+        assertEq(callbacksDelivered, callbacks + 1, "closed once: the next tick sends only its reconcile");
     }
 
     function test_the_reserve_is_released_to_the_tax_address_when_due_and_not_before() public {
@@ -191,7 +256,7 @@ contract SetAsideTest is LoopSim {
         assertEq(reactive.pendingMonths().length, 0);
         uint256 callbacks = callbacksDelivered;
         _tick(DEC_20 + 5 hours);
-        assertEq(callbacksDelivered, callbacks, "nothing left to release");
+        assertEq(callbacksDelivered, callbacks + 1, "nothing left to release: the next tick sends only its reconcile");
     }
 
     function test_if_the_clocks_disagree_the_inbox_refuses_and_the_month_stays_pending() public {

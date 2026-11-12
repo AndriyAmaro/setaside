@@ -21,7 +21,9 @@ export const EVENTS_ABI = parseAbi([
 export const DECIDED = {
   1: "split requested", 2: "skipped: no rule", 3: "skipped: dust", 4: "statement requested", 5: "release requested",
   6: "set aside", 7: "statement on-chain", 8: "reserve released", 9: "release refused: not due yet",
+  10: "reconcile requested",
 };
+const NO_PAYER = "0x0000000000000000000000000000000000000000"; // a split made by Inbox.reconcile on a later tick
 export const SKIPPED = { 1: "duplicate", 2: "bad rule", 3: "money not received", 4: "transfer failed" };
 const BASE_CHAIN_ID = 84532n;
 export const DUE_DAY = 20;
@@ -83,7 +85,8 @@ export function buildStatement(rows, { tokens, ptax = {}, usd = {}, now }) {
       Object.assign(p, { month: Number(r.month), tax: amount(r.token, r.tax), saved: amount(r.token, r.saved), spent: amount(r.token, r.spent), splitTx: r.tx, splitBlock: r.block, splitAt: r.time });
       p.token ??= r.token;
       p.amount ??= amount(r.token, r.amount);
-      p.steps.push(step(r, "split done"));
+      if (r.payer === NO_PAYER) p.reconciled = true;
+      p.steps.push(step(r, p.reconciled ? "split on a later tick" : "split done"));
     } else if (r.name === "SplitSkipped" && byId.has(r.incomeId)) {
       byId.get(r.incomeId).skipped = `refused by the Inbox: ${r.why}`;
       byId.get(r.incomeId).steps.push(step(r, `split refused: ${r.why}`));
@@ -115,6 +118,14 @@ export function buildStatement(rows, { tokens, ptax = {}, usd = {}, now }) {
     return { ...p, month: m, symbol: unit(p.token).symbol, usdPrice: price, ptax: rate, brl: brl(p.amount), brlTax: brl(p.tax), loopS };
   }).sort((a, b) => (b.receivedAt ?? b.splitAt) - (a.receivedAt ?? a.splitAt));
 
+  // A later-tick split has no payer: it covers the earlier payments of its token that the reactive contract never
+  // saw (it was paused), which then show as split by it instead of waiting forever. Counted once, by the split.
+  for (const r of incomes.filter((p) => p.reconciled).sort((a, b) => a.splitAt - b.splitAt)) {
+    const missed = incomes.filter((p) => !p.splitTx && !p.skipped && !p.reconciledBy && p.token === r.token && p.receivedAt <= r.splitAt);
+    for (const p of missed) p.reconciledBy = r.splitTx;
+    r.missed = missed.map((p) => p.paidTx);
+  }
+
   for (const p of incomes) {
     if (!p.splitTx) continue;
     const m = month(p.month);
@@ -131,7 +142,7 @@ export function buildStatement(rows, { tokens, ptax = {}, usd = {}, now }) {
 
 const INCOME_CODES = new Set([1, 2, 3, 6]); // Decided codes about a payment (the others are about a month)
 // A payment only moves forward through these, so its steps sort by stage, then time
-const STAGE = { "payment received": 0, "split requested": 1, "skipped: no rule": 1, "skipped: dust": 1, "split done": 2, "set aside": 3 };
+const STAGE = { "payment received": 0, "split requested": 1, "skipped: no rule": 1, "skipped: dust": 1, "split done": 2, "split on a later tick": 2, "set aside": 3 };
 const round2 = (x) => Math.round(x * 100) / 100;
 const step = (r, what) => ({ chain: r.chain, what, block: r.block, tx: r.tx, time: r.time });
 

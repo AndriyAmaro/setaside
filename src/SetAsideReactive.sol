@@ -30,6 +30,7 @@ contract SetAsideReactive is AbstractReactive {
     uint8 public constant CLOSED = 7;
     uint8 public constant RELEASED = 8;
     uint8 public constant RELEASE_REFUSED = 9;
+    uint8 public constant RECONCILE_REQUESTED = 10;
 
     event Decided(bytes32 indexed id, uint8 indexed what, uint256 detail);
     event Tick(uint256 indexed month, uint256 pendingMonths);
@@ -65,6 +66,7 @@ contract SetAsideReactive is AbstractReactive {
 
     mapping(address token => Rule) public rules;
     mapping(address token => bool) private _watched;
+    address[] private _tokens; // ERC-20 tokens with a rule, in the order their rules were first set
     uint256 public lastClosed; // the last month whose statement the Inbox confirmed
     uint256[] private _pending; // months with a reserve not yet released
 
@@ -99,6 +101,7 @@ contract SetAsideReactive is AbstractReactive {
         rules[token] = Rule(on, taxBps, saveBps, minAmount);
         if (token != address(0) && !_watched[token]) {
             _watched[token] = true;
+            _tokens.push(token);
             SYSTEM.subscribe(chainId, token, TRANSFER_TOPIC, REACTIVE_IGNORE, uint256(uint160(inbox)), REACTIVE_IGNORE);
         }
         emit RuleSet(token, on, taxBps, saveBps, minAmount);
@@ -180,7 +183,31 @@ contract SetAsideReactive is AbstractReactive {
             _callback(abi.encodeWithSignature("release(address,uint256)", address(0), month));
             emit Decided(bytes32(month), RELEASE_REQUESTED, month);
         }
+        _reconcile();
         emit Tick(current, _pending.length);
+    }
+
+    /// @dev One callback per tick for every token with a rule on: the Inbox splits what has sat there since the
+    ///      last tick, so a payment that landed while this contract was paused is split one or two ticks later.
+    function _reconcile() internal {
+        uint256 n;
+        for (uint256 i; i < _tokens.length; ++i) if (rules[_tokens[i]].on) ++n;
+        if (n == 0 || inbox == address(0)) return;
+        address[] memory tokens = new address[](n);
+        uint16[] memory taxBps = new uint16[](n);
+        uint16[] memory saveBps = new uint16[](n);
+        uint256[] memory minAmount = new uint256[](n);
+        uint256 j;
+        for (uint256 i; i < _tokens.length; ++i) {
+            Rule memory rule = rules[_tokens[i]];
+            if (!rule.on) continue;
+            (tokens[j], taxBps[j], saveBps[j], minAmount[j]) = (_tokens[i], rule.taxBps, rule.saveBps, rule.minAmount);
+            ++j;
+        }
+        _callback(abi.encodeWithSignature(
+            "reconcile(address,address[],uint16[],uint16[],uint256[])", address(0), tokens, taxBps, saveBps, minAmount
+        ));
+        emit Decided(bytes32(0), RECONCILE_REQUESTED, n);
     }
 
     function _isPending(uint256 month) internal view returns (bool) {

@@ -60,6 +60,7 @@ contract Inbox is AbstractCallback {
     mapping(uint256 month => mapping(address token => Totals)) public totals;
     mapping(uint256 month => address[]) private _tokens;
     mapping(uint256 month => bool) public closed;
+    mapping(address token => uint256) public seen; // the token balance at the last reconcile, one clock tick ago
 
     constructor(IPayable proxy_, address reactive_, address taxTo_, address spendTo_, address savingsTo_)
         payable
@@ -141,6 +142,37 @@ contract Inbox is AbstractCallback {
         t.tax += uint128(tax);
         t.saved += uint128(saved);
         t.spent += uint128(spent);
+    }
+
+    /// @notice On every clock tick: splits the token balance that was already here at the previous tick. A split
+    ///         payment never stays in the Inbox, so such a balance is a payment the reactive contract did not see
+    ///         (it was paused for lack of lREACT, or its split callback was lost). Only money older than one tick is
+    ///         taken, so a fresh payment whose split is on its way is never split twice. Booked like any split, with
+    ///         no payer (the Inbox cannot tell who paid it) and an id made from the token and the block.
+    function reconcile(
+        address reactive_,
+        address[] calldata tokens,
+        uint16[] calldata taxBps,
+        uint16[] calldata saveBps,
+        uint256[] calldata minAmount
+    ) external onlyServiceProvider onlyCallbackSender(reactive_) {
+        for (uint256 i; i < tokens.length; ++i) {
+            address token = tokens[i];
+            if (token == address(0)) continue; // the ETH balance is also gas money: ETH is never reconciled
+            uint256 balance = IERC20(token).balanceOf(address(this));
+            uint256 stale = balance < seen[token] ? balance : seen[token];
+            if (stale > 0 && stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
+                bytes32 id = keccak256(abi.encode("reconcile", token, block.number));
+                try this.execute(token, stale, taxBps[i], saveBps[i]) returns (uint256 month, uint256 tax, uint256 saved, uint256 spent) {
+                    done[id] = true;
+                    balance -= stale;
+                    emit SetAside(id, token, month, address(0), stale, tax, saved, spent);
+                } catch {
+                    emit SplitSkipped(id, token, SKIP_TRANSFER_FAILED);
+                }
+            }
+            seen[token] = balance;
+        }
     }
 
     /// @notice Puts the month's statement on-chain once (one line per token); confirms every time it is asked.

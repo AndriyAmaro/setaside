@@ -216,9 +216,10 @@ function renderMonths() {
 function renderPayments() {
   const rows = data.incomes.map((p) => el("tr", {},
     el("td", {}, when(p.receivedAt ?? p.splitAt)),
-    el("td", {}, p.payer ? short(p.payer) : ""),
+    el("td", {}, p.payer ? short(p.payer) : p.reconciled ? "missed while paused" : ""),
     el("td", { class: "n" }, `${num(p.amount)} ${p.symbol}`),
-    el("td", { class: "n" }, p.tax === undefined ? (p.skipped ?? "pending") : num(p.tax)),
+    el("td", { class: "n" }, p.tax !== undefined ? num(p.tax)
+      : p.reconciledBy ? el("span", { class: "muted" }, "in a later-tick split") : (p.skipped ?? "pending")),
     el("td", { class: "n" }, p.saved === undefined ? "" : num(p.saved)),
     el("td", { class: "n" }, p.spent === undefined ? "" : num(p.spent)),
     el("td", { class: "n" }, brl(p.brl)),

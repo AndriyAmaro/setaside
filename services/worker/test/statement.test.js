@@ -49,3 +49,17 @@ test("months, due dates and the states of a month's reserve", () => {
   assert.equal(due.ticks, 1);
   assert.equal(due.incomes[0].brl, null, "no rate yet: no made-up value");
 });
+
+test("a payment missed while the reactive contract was paused is shown as split by the later tick, counted once", () => {
+  const at = (time, block, extra) => ({ chain: "base", address: USDC, block, logIndex: 0, time, ...extra });
+  const missed = at(1794500000, 100, { name: "Transfer", tx: "0xaa", from: "0xbb", to: "0xinbox", value: "1000000000" });
+  const later = at(1794510000, 200, { name: "SetAside", address: "0xinbox", tx: "0xcc", incomeId: "0xdd", token: USDC, month: "202611",
+    payer: "0x0000000000000000000000000000000000000000", amount: "1000000000", tax: "275000000", saved: "200000000", spent: "525000000" });
+  const s = buildStatement([missed, later], { tokens, now: 1794520000 });
+  const paid = s.incomes.find((p) => p.paidTx === "0xaa");
+  const split = s.incomes.find((p) => p.splitTx === "0xcc");
+  assert.equal(paid.reconciledBy, "0xcc");
+  assert.deepEqual(split.missed, ["0xaa"]);
+  assert.deepEqual(split.steps.map((x) => x.what), ["split on a later tick"]);
+  assert.equal(s.months.find((m) => m.month === 202611).lines.tUSDC.income, 1000, "once, not twice");
+});
