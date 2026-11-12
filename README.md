@@ -5,8 +5,8 @@
 ### Taxes set aside the moment income lands: a Reactive Network automation I keep running for myself
 
 [![Track: Set It and Forget It](https://img.shields.io/badge/track-Set%20It%20and%20Forget%20It-12806f)](#why-this-needs-a-reactive-contract)
-[![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xceEf48496EaF65C5f650747FEd32CeFA4B981F25)
-[![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x2CeCf5823dc8B36939c05A34077e99D3CBe5e3dE)
+[![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123)
+[![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266)
 [![Foundry tests: 43 passing](https://img.shields.io/badge/Foundry%20tests-43%20passing-23784a)](#tested-like-it-matters)
 [![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
@@ -22,7 +22,7 @@
 <br>
 
 <table>
-  <tr><td align="right"><b>1.4&nbsp;s</b></td><td>from a 1,000 tUSDC payment landing in the Inbox to its split (7 Base Sepolia blocks)</td></tr>
+  <tr><td align="right"><b>~1&nbsp;s</b></td><td>from a payment landing in the Inbox to its split: 6 Base Sepolia blocks on the live deployment, 7 for the first 1,000 tUSDC</td></tr>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
@@ -32,7 +32,7 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/statement-dark.png">
-  <img src="docs/img/statement-light.png" width="760" alt="The live statement page: the Inbox address to pay, and the last payment, 0.0015 ETH split 1.0 s after it landed: 27.50% locked as tax until 20 Dec, 72.50% to spending, with the four transactions of the loop on Base Sepolia and Reactive Lasna.">
+  <img src="docs/img/statement-light.png" width="760" alt="The live statement page: the try-it box (connect a wallet, take 100 test dollars, pay them to the Inbox), and the last payment, 40 tUSDC split 1.2 s after it landed: 27.50% locked as tax until 20 Dec, 20% to savings, 52.50% to spending, with the four transactions of the loop on Base Sepolia and Reactive Lasna.">
 </picture>
 <br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: every split, the reserve per month, and the CSV for the accountant.</sub>
 </p>
@@ -73,17 +73,18 @@ sequenceDiagram
 
 ## The first payment, end to end
 
-1000 tUSDC paid to the Inbox on 2026-11-12:
+40 tUSDC paid to the Inbox on 2026-11-12, with the rule 27.5% tax and 20% savings:
 
 | Chain | Block | Step | Transaction |
 |:--|--:|:--|:--|
-| Base Sepolia | 57714700 | payment lands in the Inbox | [`0xe1dfbc10…`](https://sepolia.basescan.org/tx/0xe1dfbc10c3c6bea776cc9eecad9098264dce711ef0c09b75e078cb86bd9a86a6) |
-| Reactive Lasna | 8144013 | reactive contract applies the rule: split requested | [`0x82eb6e89…`](https://lasna.reactscan.net/tx/0x82eb6e89178da26715b08498f8b2ca2c320b5b28d1a2040b5aafeeb4f5eb1d21) |
-| Base Sepolia | 57714707 | Inbox splits, **7 blocks (1.4 s) after the payment**: 275 locked, 200 saved, 525 to spend | [`0x5a43dc08…`](https://sepolia.basescan.org/tx/0x5a43dc080173969327c133f5b7c7ceba6573d09f7578b4119cafe58709d934dc) |
-| Reactive Lasna | 8144014 | reactive contract records that November holds a reserve | [`0x07da2c6f…`](https://lasna.reactscan.net/tx/0x07da2c6fa14c4993852c7cbb479e31a646b0b17053d467dc37a283c39f564f2c) |
+| Base Sepolia | 57985896 | payment lands in the Inbox | [`0x1fba4c40…`](https://sepolia.basescan.org/tx/0x1fba4c408f2aab691a06fbda08b248ee936bfce0b57936a6d44a773c8f382492) |
+| Reactive Lasna | 8194797 | reactive contract applies the rule: split requested | [`0xfcde6825…`](https://lasna.reactscan.net/tx/0xfcde6825b00f60b437e6d42f327c819a6ce20d14ce2a1c21da00ef6091be23e3) |
+| Base Sepolia | 57985902 | Inbox splits, **6 blocks (1.2 s) after the payment**: 11 locked, 8 saved, 21 to spend | [`0xac00b6c0…`](https://sepolia.basescan.org/tx/0xac00b6c053cfa57902150be6a873ee65c64092ba84e0ec7840b602c3f7f9f028) |
+| Reactive Lasna | 8194798 | reactive contract records that November holds a reserve | [`0x6638cbca…`](https://lasna.reactscan.net/tx/0x6638cbca53d521ade2ff1d24fd32295dad7adbeafb21530c923430075a26a3a7) |
 
-ETH works the same way: 0.0015 ETH paid at Base Sepolia block 57717193 left 0.0004125 ETH (27.5%) locked in the
-Reserve about a second later.
+The first deployment ([`deployments/base_sepolia-v1.json`](deployments/base_sepolia-v1.json)) did the same with
+1000 tUSDC (split 7 blocks, 1.4 s, after the payment) and with ETH: 0.0015 ETH left 0.0004125 ETH (27.5%) locked in
+its Reserve about a second later.
 
 ## Why this needs a reactive contract
 
@@ -166,7 +167,7 @@ Standard library only, no key (it carries its own Keccak-256, checked against Fo
 ## Try it
 
 The test dollar has a faucet: call `faucet()` on `TestUSDC` (100 tUSDC a day per address), send 10 tUSDC or more
-to the Inbox, and the split lands about a second and a half later; the statement page shows it within five minutes.
+to the Inbox, and the split lands about a second later; the statement page shows it within five minutes.
 
 ## What it costs
 
@@ -190,10 +191,13 @@ Inbox when they run low. The rates are for my accountant; SetAside does not comp
 
 | Contract | Chain | Address |
 |:--|:--|:--|
-| `SetAsideReactive` | Reactive Lasna | [`0xceEf48496EaF65C5f650747FEd32CeFA4B981F25`](https://lasna.reactscan.net/address/0xceEf48496EaF65C5f650747FEd32CeFA4B981F25) |
-| `Inbox` (pay here) | Base Sepolia | [`0x2CeCf5823dc8B36939c05A34077e99D3CBe5e3dE`](https://sepolia.basescan.org/address/0x2CeCf5823dc8B36939c05A34077e99D3CBe5e3dE) |
-| `Reserve` | Base Sepolia | [`0x144082d5aDcd7c2b5956FF0aDD8f4D2c593178d9`](https://sepolia.basescan.org/address/0x144082d5aDcd7c2b5956FF0aDD8f4D2c593178d9) |
-| `TestUSDC` (test dollar) | Base Sepolia | [`0x6120808B34f463F8354bfcF5549cA4FAB63eB432`](https://sepolia.basescan.org/address/0x6120808B34f463F8354bfcF5549cA4FAB63eB432) |
+| `SetAsideReactive` | Reactive Lasna | [`0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123`](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123) |
+| `Inbox` (pay here) | Base Sepolia | [`0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266`](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266) |
+| `Reserve` | Base Sepolia | [`0x098B80c1ceA73ab5CbA485134D111B82bAb70E45`](https://sepolia.basescan.org/address/0x098B80c1ceA73ab5CbA485134D111B82bAb70E45) |
+| `TestUSDC` (test dollar, `faucet()`) | Base Sepolia | [`0x61b133c21BBB8066184191ed9785e6C2459Ffe49`](https://sepolia.basescan.org/address/0x61b133c21BBB8066184191ed9785e6C2459Ffe49) |
+
+Earlier deployments, kept for their history: [v1](deployments/base_sepolia-v1.json) (the first payments and the pause,
+before `reconcile`) and [v0](deployments/base_sepolia-v0.json) (the callback gas lesson below).
 
 ## Reproduce
 
