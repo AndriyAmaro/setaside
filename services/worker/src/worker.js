@@ -175,7 +175,8 @@ const topUp = (balance, low, amount, wallet, reserve) => (balance < low && walle
 
 async function keepFunded(env, c, f) {
   const plans = [
-    { name: "reactive", client: c.reactive, signer: c.lasnaWallet, to: env.REACTIVE, debt: f.reactiveDebt,
+    // Lasna refuses EIP-1559 transactions with a zero tip ("Missing or invalid parameters"): send legacy ones there
+    { name: "reactive", client: c.reactive, signer: c.lasnaWallet, to: env.REACTIVE, debt: f.reactiveDebt, tx: { type: "legacy" },
       send: topUp(f.reactive, FUNDING.reactive.low, FUNDING.reactive.amount, f.lasnaWallet, FUNDING.reactive.reserve) },
     { name: "inbox", client: c.base, signer: c.baseWallet, to: env.INBOX, debt: f.inboxDebt, fund: true,
       send: topUp(f.inbox, FUNDING.inbox.low, FUNDING.inbox.amount, f.baseWallet, FUNDING.inbox.reserve) },
@@ -184,13 +185,13 @@ async function keepFunded(env, c, f) {
     if (p.send > 0n) {
       // the Inbox counts plain ETH as income, so its gas money goes through fund()
       const hash = p.fund
-        ? await p.signer.writeContract({ address: p.to, abi: parseAbi(["function fund() payable"]), functionName: "fund", value: p.send })
-        : await p.signer.sendTransaction({ to: p.to, value: p.send });
+        ? await p.signer.writeContract({ address: p.to, abi: parseAbi(["function fund() payable"]), functionName: "fund", value: p.send, ...p.tx })
+        : await p.signer.sendTransaction({ to: p.to, value: p.send, ...p.tx });
       await p.client.waitForTransactionReceipt({ hash });
       console.log(`funded ${p.name} with ${p.send}: ${hash}`);
     }
     if (p.debt > 0n) {
-      const hash = await p.signer.writeContract({ address: p.to, abi: ABI, functionName: "coverDebt" });
+      const hash = await p.signer.writeContract({ address: p.to, abi: ABI, functionName: "coverDebt", ...p.tx });
       await p.client.waitForTransactionReceipt({ hash });
       console.log(`covered ${p.name} debt ${p.debt}: ${hash}`);
     }
