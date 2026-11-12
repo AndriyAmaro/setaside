@@ -69,6 +69,40 @@ Reserve about three seconds later.
   before any callback is paid for, and every split, statement and release comes back as an event the reactive
   contract confirms, so a lost callback is retried on the next tick instead of forgotten.
 
+## When the reactive contract runs out of lREACT
+
+A reactive contract that cannot pay for its reactions goes into debt, and the network stops delivering events to it
+until the debt is covered. A payment that lands in that window would never be seen. SetAside does not rely on that
+never happening:
+
+- **Nothing is lost, only delayed.** On every clock tick the reactive contract asks the Inbox to `reconcile`: the
+  Inbox splits the token balance that was already there at the previous tick. A split payment never stays in the
+  Inbox, so such a balance is a payment the reactive contract missed (paused, or a callback lost), and it is split
+  one or two ticks later, booked in the month like any other. Money younger than one tick is left alone, so a fresh
+  payment whose split is on its way is never split twice (a test drives exactly that race).
+- **The Worker keeps it funded.** Every 30 minutes it tops up the reactive contract and the Inbox when they run low
+  and covers any debt. It learned this the hard way: Lasna refuses EIP-1559 transactions with a zero tip, so the
+  first top-ups failed in silence until the scheduled run surfaced the error; they are legacy transactions now.
+- **The tax is never at risk.** The Reserve holds no gas money, and anyone can release a due month, so a stopped
+  network delays a release but never keeps the tax from its address.
+
+ETH is the one exception: the Inbox's ETH balance is also its gas money, so an ETH payment missed during a pause
+stays in the Inbox for the owner to move.
+
+## Check the books yourself
+
+`python3 tools/check.py` reads the Inbox's, the Reserve's and the test dollar's events from a public RPC and checks,
+without trusting the statement page: every split adds up and its money moved as booked; the Reserve holds exactly
+what was held minus what was released; every release came on or after the due date and paid only the tax address;
+every payment into the Inbox was split, refused and reported, or covered by a later-tick split. Standard library
+only, no key.
+
+## Try it
+
+The test dollar has a faucet: call `faucet()` on `TestUSDC` (100 tUSDC a day per address), send any amount of 10
+tUSDC or more to the Inbox, and the split lands about a second and a half later; the statement page shows it within
+five minutes.
+
 ## Safety rules, in the contracts
 
 - Callbacks are accepted only from the Reactive callback proxy **and** only on behalf of this reactive contract.
@@ -101,8 +135,9 @@ and the Inbox when they run low. The rates are for my accountant; SetAside does 
 
 ```bash
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
-forge test                                     # 19 tests: the split, the clock, the lock, the guards
-(cd services/worker && npm ci && npm test)     # the statement, on the first live payment
+forge test                                     # 23 tests: the split, the clock, the lock, the guards, a pause
+python3 tools/check.py                         # the books, from public chain data
+(cd services/worker && npm ci && npm test)     # the statement: the first live payment, a later-tick split
 script/deploy.sh                               # your own: needs a testnet key file (never printed)
 ```
 
@@ -120,6 +155,7 @@ topic filters and wildcards, delivers clock ticks, and runs callbacks through th
 | `src/TestUSDC.sol` | the test dollar used on testnet |
 | `test/` | Foundry tests and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
+| `tools/check.py` | checks the books from public chain data |
 | `deployments/` | public addresses |
 
 ## Disclosure

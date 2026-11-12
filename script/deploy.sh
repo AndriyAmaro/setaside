@@ -19,8 +19,9 @@ SAVINGS_TO=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['sav
 
 lasna_block=$(cast block-number --rpc-url lasna) # the journal starts reading here
 net_block=$(cast block-number --rpc-url "$NET")
-# forge's own estimate fails on Lasna for this contract; cast estimate says ~1.68M (Lasna gas is 100 gwei)
-reactive=$(GAS_LIMIT=1900000 GAS_PRICE=100gwei deploy lasna src/SetAsideReactive.sol:SetAsideReactive "$REACTIVE_FUND" "$CHAIN_ID")
+# forge's own estimate fails on Lasna for this contract; v1 needed ~1.68M, v2 (reconcile) about 2.1M; only the gas
+# used is charged (Lasna gas is 100 gwei)
+reactive=$(GAS_LIMIT=2600000 GAS_PRICE=100gwei deploy lasna src/SetAsideReactive.sol:SetAsideReactive "$REACTIVE_FUND" "$CHAIN_ID")
 echo "SetAsideReactive lasna  $reactive"
 inbox=$(deploy "$NET" src/Inbox.sol:Inbox "$INBOX_FUND" "$PROXY" "$reactive" "$TAX_TO" "$DEPLOYER" "$SAVINGS_TO")
 echo "Inbox            $NET  $inbox"
