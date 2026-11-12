@@ -8,7 +8,7 @@
 [![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123)
 [![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266)
 [![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
-[![Foundry tests: 43 passing](https://img.shields.io/badge/Foundry%20tests-43%20passing-23784a)](#tested-like-it-matters)
+[![Foundry: 43 tests and 5 invariants](https://img.shields.io/badge/Foundry-43%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
 [![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
@@ -136,6 +136,12 @@ stays in the Inbox for the owner to move.
 - **43 Foundry tests** drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
   releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
   `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years.
+- **5 invariants hold under 2,560 random actions per run** ([`test/Invariants.t.sol`](test/Invariants.t.sol)):
+  the fuzzer pays (seen, missed during a pause, or dust), moves the clock hours to days at a time, and asks the
+  Reserve to release any month, due or not. After every action, every dollar is in one of five places, the books
+  match the money, the Reserve holds exactly the unreleased tax, no month's tax reaches the tax address before its
+  due date, and two ticks after the last payment only dust is left in the Inbox. Two bugs planted on purpose (a
+  Reserve without its date check, a reconcile that never splits) each break one of them.
 - **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it matches subscriptions with their
   topic filters and wildcards, delivers clock ticks, and runs callbacks through the proxy until the loop settles.
 - **Mutation testing: 181 of 183 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
@@ -219,7 +225,7 @@ script/deploy.sh                               # your own: needs a testnet key f
 | `src/Reserve.sol` | the tax reserve: no owner, locked until due, pays only the tax address |
 | `src/Calendar.sol` | months and due dates in UTC |
 | `src/TestUSDC.sol` | the test dollar used on testnet, with a daily faucet |
-| `test/` | Foundry tests and the loop simulator |
+| `test/` | Foundry tests, the invariants and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
 | `tools/check.py`, `tools/mutate.py` | the books from public chain data; mutation testing |
 | `deployments/` | public addresses |
