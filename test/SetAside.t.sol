@@ -93,6 +93,17 @@ contract SetAsideTest is LoopSim {
         assertEq(callbacksDelivered, 1, "one callback per payment");
     }
 
+    function test_a_first_split_of_the_month_fits_well_inside_the_callback_gas() public {
+        usdc.mint(address(inbox), 1000 * USDC); // recorded, but split by hand below to measure it
+        vm.prank(proxy);
+        uint256 before = gasleft();
+        inbox.split(address(reactive), address(usdc), payer, 1000 * USDC, 2750, 2000, bytes32("first"));
+        uint256 used = before - gasleft();
+        // the proxy forwarded about 318k of a 500k limit on Base Sepolia; the limit is now 900k
+        assertLt(used, 400_000, "first split of a month");
+        assertGt(reactive.CALLBACK_GAS(), 2 * used);
+    }
+
     function test_eth_paid_to_the_inbox_is_split_too() public {
         vm.deal(payer, 1 ether);
         vm.prank(payer);

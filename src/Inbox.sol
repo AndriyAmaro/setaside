@@ -18,11 +18,11 @@ interface IERC20 {
 ///         Every split is booked in the month it landed in, so the month's statement is on-chain for the accountant.
 ///         Problems are reported as events instead of reverting, so the reactive contract always learns the outcome.
 contract Inbox is AbstractCallback {
-    struct Totals {
-        uint256 income;
-        uint256 tax;
-        uint256 saved;
-        uint256 spent;
+    struct Totals { // two storage slots, not four: a first split of the month writes them all
+        uint128 income;
+        uint128 tax;
+        uint128 saved;
+        uint128 spent;
     }
 
     uint8 public constant SKIP_DUPLICATE = 1;
@@ -137,10 +137,10 @@ contract Inbox is AbstractCallback {
         _send(token, spendTo, spent);
         Totals storage t = totals[month][token];
         if (t.income == 0) _tokens[month].push(token);
-        t.income += amount;
-        t.tax += tax;
-        t.saved += saved;
-        t.spent += spent;
+        t.income += uint128(amount);
+        t.tax += uint128(tax);
+        t.saved += uint128(saved);
+        t.spent += uint128(spent);
     }
 
     /// @notice Puts the month's statement on-chain once (one line per token); confirms every time it is asked.

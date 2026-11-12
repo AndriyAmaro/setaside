@@ -55,7 +55,9 @@ contract SetAsideReactive is AbstractReactive {
     uint256 public constant CRON10000_TOPIC = 0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56;
     uint256 public constant DUE_DAY = 20; // as in the Reserve, which enforces it on its own chain's clock
 
-    uint64 public constant CALLBACK_GAS = 500_000;
+    /// @dev The callback proxy keeps part of the limit for itself: of 500k, a split received about 318k on Base
+    ///      Sepolia and ran out after its transfers. 900k leaves a wide margin; fees follow the gas used, not the limit.
+    uint64 public constant CALLBACK_GAS = 900_000;
 
     address public immutable owner;
     uint256 public immutable chainId;
