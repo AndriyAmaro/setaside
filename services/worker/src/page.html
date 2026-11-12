@@ -11,19 +11,19 @@
 <style>
 :root {
   --bg: #f1f4f8; --card: #ffffff; --ink: #14202e; --ink-2: #536274; --rule: #d6dde6;
-  --tax: #3b3f9e; --save: #12806f; --spend: #b5730d; --warn: #8a5a00; --warn-bg: #fbf0d6;
+  --tax: #3b3f9e; --save: #12806f; --spend: #b5730d; --warn: #8a5a00; --warn-bg: #fbf0d6; --bar-ink: #ffffff; --bar-shadow: rgba(0,0,0,0.2);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f141b; --card: #161d27; --ink: #e6ebf1; --ink-2: #b0bccb; --rule: #2a3442;
-    --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612;
+    --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612; --bar-ink: #0f141b; --bar-shadow: transparent;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f141b; --card: #161d27; --ink: #e6ebf1; --ink-2: #b0bccb; --rule: #2a3442;
-  --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612;
+  --tax: #9ea3ff; --save: #4fd1bb; --spend: #f0b14f; --warn: #f2c66d; --warn-bg: #2e2612; --bar-ink: #0f141b; --bar-shadow: transparent;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -51,11 +51,11 @@ button { font: inherit; font-weight: 500; color: var(--card); background: var(--
 .split-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; align-items: baseline; }
 .split-amount { font-family: "Bricolage Grotesque", sans-serif; font-size: 2rem; font-weight: 600; }
 .bar { display: flex; height: 3.25rem; border-radius: 8px; overflow: hidden; margin: 1rem 0 0.75rem; }
-.bar > div { display: flex; align-items: center; padding: 0 0.75rem; color: #fff; font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; }
+.bar > div { display: flex; align-items: center; padding: 0 0.75rem; color: var(--bar-ink); font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; }
 .bar .tax { background: var(--tax); }
 .bar .save { background: var(--save); }
 .bar .spend { background: var(--spend); }
-:root[data-theme="dark"] .bar > div, .bar > div { text-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+.bar > div { text-shadow: 0 1px 0 var(--bar-shadow); }
 .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .legend .k { font-size: 0.875rem; color: var(--ink-2); }
 .legend .v { font-weight: 600; }
