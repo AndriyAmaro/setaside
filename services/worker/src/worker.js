@@ -15,7 +15,7 @@ const USER_AGENT = "setaside-worker/1.0";
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ETH = "0x0000000000000000000000000000000000000000";
 const SYSTEM = "0x8888888888888888888888888888888888888888";
-const LOG_SPAN = 40_000;
+const LOG_SPAN = 25_000; // blocks per eth_getLogs call: Lasna refuses spans over 30k
 const SAFE_LAG = { base: 10, lasna: 3 };
 const FUNDING = {
   reactive: { low: parseEther("0.05"), amount: parseEther("0.1"), reserve: parseEther("0.05") }, // lREACT
@@ -230,8 +230,10 @@ async function snapshotOf(env) {
 }
 
 export default {
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(record(env, new Date(event.scheduledTime)));
+  async scheduled(event, env) {
+    // awaited, not waitUntil: work left to waitUntil is cancelled about 30 s after the handler returns, and the
+    // funding step comes last
+    await record(env, new Date(event.scheduledTime));
   },
   async fetch(request, env) {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
