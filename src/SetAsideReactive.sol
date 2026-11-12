@@ -9,7 +9,7 @@ import { Calendar } from "./Calendar.sol";
 /// @notice Lives on Reactive Lasna and holds the owner's rules. Three kinds of events drive it, with no server:
 ///         - a payment landing in the Inbox (an ERC-20 Transfer to it, or the Inbox's ReceivedEth): split it by the
 ///           token's rule, ignoring dust;
-///         - the network's own clock (Cron10000, about every 2.8 hours): on a new month, close the last month's
+///         - the network's own clock (Cron10000, about every 3 hours): on a new month, close the last month's
 ///           statement; once a month's tax is due, release its reserve to the tax address;
 ///         - the Inbox's own events, which confirm each split, statement and release.
 contract SetAsideReactive is AbstractReactive {

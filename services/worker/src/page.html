@@ -252,7 +252,7 @@ function renderAlone() {
       el("p", { class: "small" }, [rule(c.testUsdc.toLowerCase(), "tUSDC"), rule("0x0000000000000000000000000000000000000000", "ETH")].filter(Boolean).join(". ") + "."),
       el("p", { class: "small muted", style: "margin:0" }, "Reactive contract: ", addr("lasna", c.reactive))),
     el("div", { class: "card" }, el("h3", {}, "The network's clock"),
-      el("p", { class: "small" }, data.lastTick ? `${data.ticks} ticks so far; the last ${ago(data.at - data.lastTick.time)} ago (${when(data.lastTick.time)}), with ${data.lastTick.pending} month(s) holding a reserve. A tick comes about every 2.8 hours (Cron10000).` : "Waiting for the first tick (about every 2.8 hours)."),
+      el("p", { class: "small" }, data.lastTick ? `${data.ticks} ticks so far; the last ${ago(data.at - data.lastTick.time)} ago (${when(data.lastTick.time)}), with ${data.lastTick.pending} month(s) holding a reserve. A tick comes about every 3 hours (Cron10000).` : "Waiting for the first tick (about every 3 hours)."),
       el("p", { class: "small muted", style: "margin:0" }, "No cron job of mine: the ticks are Reactive Network events.")),
     el("div", { class: "card" }, el("h3", {}, "The reserve"),
       el("p", { class: "small" }, "No owner, one rule: nothing leaves before the due date, and only to the tax address fixed when it was deployed. Not even I can take it early."),

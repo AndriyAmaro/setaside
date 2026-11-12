@@ -91,7 +91,7 @@ Reserve about a second later.
   events *into the Inbox* (one topic-filtered subscription per token I have a rule for) and to the Inbox's
   `ReceivedEth`. Payers do nothing special: an ordinary transfer is the trigger.
 - **It keeps time without a cron job of mine.** It subscribes to Reactive Network's own clock (`Cron10000` from the
-  system contract, about every 2.8 hours) and does the monthly work on the first tick after each date. The Reserve
+  system contract, about every 3 hours) and does the monthly work on the first tick after each date. The Reserve
   checks the date again with Base Sepolia's own clock, so a wrong clock can never release money early.
 - **It holds the rules; the Inbox holds nothing back.** Rules live on Reactive Lasna (`setRule`), dust is ignored
   before any callback is paid for, and every split, statement and release comes back as an event the reactive
@@ -171,7 +171,7 @@ to the Inbox, and the split lands about a second and a half later; the statement
 ## What it costs
 
 Each payment is one reactive transaction to decide, one callback to split, and one reactive transaction to confirm;
-each clock tick is one reactive transaction (about 9 a day) and one reconcile callback. A first split of the month
+each clock tick is one reactive transaction (about 8 a day) and one reconcile callback. A first split of the month
 uses under 400k gas (a test keeps it there). Lessons from the first deployment
 ([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the
 callback's gas limit for itself (of 500k, the split received about 318k and ran out after its transfers), so the
