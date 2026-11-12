@@ -415,6 +415,16 @@ contract SetAsideTest is LoopSim {
         assertEq(usdc.balanceOf(address(inbox)), 0, "exactly 100% is split");
     }
 
+    function test_reconcile_with_a_rule_over_100_percent_does_not_even_try() public {
+        deal(address(usdc), address(inbox), 100 * USDC);
+        _reconcileNow(8000, 3000, 0);
+        _reconcileNow(8000, 3000, 0);
+        _settle();
+        bytes32 id = keccak256(abi.encode("reconcile", address(usdc), block.number));
+        assertFalse(_saw(address(inbox), keccak256("SplitSkipped(bytes32,address,uint8)"), id), "no attempt, so no failure to report");
+        assertEq(usdc.balanceOf(address(inbox)), 100 * USDC);
+    }
+
     function test_reconcile_with_nothing_in_the_inbox_books_nothing() public {
         _reconcileNow(2750, 2000, 0);
         _reconcileNow(2750, 2000, 0);

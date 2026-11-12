@@ -7,7 +7,8 @@
 [![Track: Set It and Forget It](https://img.shields.io/badge/track-Set%20It%20and%20Forget%20It-12806f)](#why-this-needs-a-reactive-contract)
 [![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xceEf48496EaF65C5f650747FEd32CeFA4B981F25)
 [![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x2CeCf5823dc8B36939c05A34077e99D3CBe5e3dE)
-[![Foundry tests: 23 passing](https://img.shields.io/badge/Foundry%20tests-23%20passing-23784a)](#reproduce)
+[![Foundry tests: 43 passing](https://img.shields.io/badge/Foundry%20tests-43%20passing-23784a)](#tested-like-it-matters)
+[![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **[Live statement](https://setaside.andrifullstackdev.workers.dev/)** &nbsp;|&nbsp;
@@ -128,6 +129,17 @@ stays in the Inbox for the owner to move.
 - Gas money for callbacks goes through `Inbox.fund()`, so a top-up is never mistaken for income.
 - A payment that cannot be split stays in the Inbox, where the owner can move it; the Reserve is out of reach.
 
+## Tested like it matters
+
+- **43 Foundry tests** drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
+  releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
+  `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years.
+- **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it matches subscriptions with their
+  topic filters and wildcards, delivers clock ticks, and runs callbacks through the proxy until the loop settles.
+- **Mutation testing: 181 of 183 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
+  in the five contracts and checks that a test fails. The first run killed 131 and named 52 survivors, each of which
+  has a test now. The two left are equivalent: they swap `<` for `<=` where both sides give the same value.
+
 ## Check the books yourself
 
 `python3 tools/check.py` reads the Inbox's, the Reserve's and the test dollar's events from a public RPC and checks,
@@ -187,14 +199,11 @@ Inbox when they run low. The rates are for my accountant; SetAside does not comp
 
 ```bash
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
-forge test                                     # 23 tests: the split, the clock, the lock, the guards, a pause
+forge test                                     # 43 tests: the split, the clock, the lock, the guards, a pause
 python3 tools/check.py                         # the books, from public chain data
 (cd services/worker && npm ci && npm test)     # the statement: the first live payment, a later-tick split
 script/deploy.sh                               # your own: needs a testnet key file (never printed)
 ```
-
-[`test/LoopSim.sol`](test/LoopSim.sol) stands in for the network in Foundry: it matches subscriptions with their
-topic filters and wildcards, delivers clock ticks, and runs callbacks through the proxy until the loop settles.
 
 ## Repository map
 
@@ -207,7 +216,7 @@ topic filters and wildcards, delivers clock ticks, and runs callbacks through th
 | `src/TestUSDC.sol` | the test dollar used on testnet, with a daily faucet |
 | `test/` | Foundry tests and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
-| `tools/check.py` | checks the books from public chain data |
+| `tools/check.py`, `tools/mutate.py` | the books from public chain data; mutation testing |
 | `deployments/` | public addresses |
 | `docs/img/` | screenshots of the statement page |
 
