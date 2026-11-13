@@ -126,6 +126,15 @@ contract TwoChainsTest is LoopSim {
         vm.prank(SYSTEM);
         vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
         reactive.react(r);
+        r.topic2 = 0; // a burn there: the "Inbox" of a chain with none is the zero address, which must match nothing
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
+        r.contractAddress = address(0);
+        r.topic0 = reactive.MONTH_CLOSED_TOPIC();
+        vm.prank(SYSTEM);
+        vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
+        reactive.react(r);
     }
 
     function test_each_chain_gets_callbacks_with_its_own_gas_limit() public {

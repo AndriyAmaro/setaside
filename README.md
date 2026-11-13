@@ -10,7 +10,7 @@
 [![Inbox: Ethereum Sepolia](https://img.shields.io/badge/Inbox-Ethereum%20Sepolia-4a5fc1)](https://sepolia.etherscan.io/address/0xE1D13BfD8CCcd433d708F1982AE39935873FD627)
 [![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
 [![Foundry: 53 tests and 5 invariants](https://img.shields.io/badge/Foundry-53%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
-[![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
+[![Mutants: 188 of 190 killed, 2 equivalent](https://img.shields.io/badge/mutants-188%2F190%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **[Live statement](https://setaside.andrifullstackdev.workers.dev/)** &nbsp;|&nbsp;
@@ -172,9 +172,11 @@ stays in the Inbox for the owner to move.
 - **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it places contracts on chains,
   matches subscriptions with their topic filters and wildcards, delivers clock ticks, runs callbacks through each
   chain's proxy until the loop settles, and refuses a callback addressed to a contract on another chain.
-- **Mutation testing: 181 of 183 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
+- **Mutation testing: 188 of 190 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
   in the five contracts and checks that a test fails. The first run killed 131 and named 52 survivors, each of which
-  has a test now. The two left are equivalent: they swap `<` for `<=` where both sides give the same value.
+  has a test now; the two-chain contract's run named one more (a log from a chain with no Inbox, sent to the zero
+  address), now refused by a test. The two left are equivalent: they swap `<` for `<=` where both sides give the
+  same value.
 
 ## Check the books yourself
 
