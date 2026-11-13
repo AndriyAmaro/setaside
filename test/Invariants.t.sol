@@ -11,23 +11,33 @@ import { Reserve } from "../src/Reserve.sol";
 import { SetAsideReactive } from "../src/SetAsideReactive.sol";
 import { TestUSDC } from "../src/TestUSDC.sol";
 
-/// @notice The whole loop as one contract the fuzzer drives: payments (seen, missed during a pause, or dust), clock
-///         ticks hours to days apart, and releases by anyone. Every action settles the loop like the network would.
+/// @notice The whole loop as one contract the fuzzer drives, with an Inbox on two chains (Base Sepolia and Ethereum
+///         Sepolia, each with its own test dollar and rule) kept by one reactive contract: payments (seen, missed during
+///         a pause, or dust) on either chain, clock ticks hours to days apart, and releases by anyone. Every action
+///         settles the loop like the network would.
 contract World is LoopSim {
     uint256 public constant START = 1794484800; // 2026-11-12 12:00 UTC
     uint256 public constant USDC = 1e6;
-    uint256 public constant MIN = 10 * USDC; // the dust line of the tUSDC rule
+    uint256 public constant MIN = 10 * USDC; // the dust line of both tUSDC rules
+    uint256 public constant SEPOLIA = 11155111;
+
+    struct Desk {
+        uint256 chainId;
+        Inbox inbox;
+        Reserve reserve;
+        TestUSDC usdc;
+        uint16 taxBps;
+        uint16 saveBps;
+        uint256 ticksSincePayment;
+    }
 
     SetAsideReactive public reactive;
-    Inbox public inbox;
-    Reserve public reserve;
-    TestUSDC public usdc;
+    Desk[2] internal _desks;
     address public taxTo = makeAddr("taxTo");
     address public spendTo = makeAddr("spendTo");
     address public savingsTo = makeAddr("savingsTo");
 
     uint256 public clock = START;
-    uint256 public ticksSincePayment;
     uint256 public payments;
     uint256 public missed;
     uint256 public ticks;
@@ -35,29 +45,45 @@ contract World is LoopSim {
     constructor() {
         vm.warp(START);
         _installSystem();
-        reactive = new SetAsideReactive(CHAIN);
+        reactive = new SetAsideReactive();
         simReactive = IReactive(payable(address(reactive)));
-        inbox = new Inbox(IPayable(payable(proxy)), address(reactive), taxTo, spendTo, savingsTo);
-        reserve = inbox.reserve();
-        reactive.setInbox(address(inbox));
-        usdc = new TestUSDC();
-        reactive.setRule(address(usdc), true, 2750, 2000, MIN);
+        _addDesk(0, CHAIN, proxy, 2750, 2000);
+        address sepoliaProxy = makeAddr("sepoliaCallbackProxy");
+        proxyOf[SEPOLIA] = sepoliaProxy;
+        _addDesk(1, SEPOLIA, sepoliaProxy, 1500, 0);
         _settle();
     }
 
-    function pay(uint256 amount, uint256 who) external {
-        _transfer(bound(amount, 1, 1_000_000 * USDC), who);
+    function _addDesk(uint256 i, uint256 chainId, address proxy_, uint16 taxBps, uint16 saveBps) private {
+        Inbox inbox = new Inbox(IPayable(payable(proxy_)), address(reactive), taxTo, spendTo, savingsTo);
+        TestUSDC usdc = new TestUSDC();
+        if (chainId != CHAIN) {
+            chainOf[address(inbox)] = chainId;
+            chainOf[address(inbox.reserve())] = chainId;
+            chainOf[address(usdc)] = chainId;
+        }
+        _desks[i] = Desk(chainId, inbox, inbox.reserve(), usdc, taxBps, saveBps, 0);
+        reactive.addInbox(chainId, address(inbox));
+        reactive.setRule(chainId, address(usdc), true, taxBps, saveBps, MIN);
+    }
+
+    function desk(uint256 i) external view returns (Desk memory) {
+        return _desks[i];
+    }
+
+    function pay(uint256 amount, uint256 who, bool sepolia) external {
+        _transfer(_desks[sepolia ? 1 : 0], bound(amount, 1, 1_000_000 * USDC), who);
         _settle();
     }
 
-    function payDust(uint256 amount, uint256 who) external {
-        _transfer(bound(amount, 1, MIN - 1), who);
+    function payDust(uint256 amount, uint256 who, bool sepolia) external {
+        _transfer(_desks[sepolia ? 1 : 0], bound(amount, 1, MIN - 1), who);
         _settle();
     }
 
     /// @dev A payment the reactive contract never sees, as if it were paused for debt when it landed.
-    function payWhilePaused(uint256 amount, uint256 who) external {
-        _transfer(bound(amount, 1, 1_000_000 * USDC), who);
+    function payWhilePaused(uint256 amount, uint256 who, bool sepolia) external {
+        _transfer(_desks[sepolia ? 1 : 0], bound(amount, 1, 1_000_000 * USDC), who);
         vm.getRecordedLogs(); // drop the Transfer before the loop can deliver it
         missed++;
     }
@@ -67,29 +93,30 @@ contract World is LoopSim {
         vm.roll(block.number + 1);
         _tick(clock);
         ticks++;
-        ticksSincePayment++;
+        _desks[0].ticksSincePayment++;
+        _desks[1].ticksSincePayment++;
     }
 
-    /// @dev Anyone may ask the Reserve to release a month, due or not: a stopped network never keeps the tax, and an
+    /// @dev Anyone may ask a Reserve to release a month, due or not: a stopped network never keeps the tax, and an
     ///      early ask must fail.
-    function releaseByAnyone(uint256 monthsBack, uint256 who) external {
+    function releaseByAnyone(uint256 monthsBack, uint256 who, bool sepolia) external {
         uint256 month = Calendar.monthOf(clock);
         for (uint256 i = bound(monthsBack, 0, 3); i > 0 && month > Calendar.monthOf(START); --i) {
             month = Calendar.previous(month);
         }
         vm.prank(address(uint160(bound(who, 1, type(uint160).max))));
-        try reserve.release(month) { } catch { } // before the due date it must refuse, and the invariants check it did
+        try _desks[sepolia ? 1 : 0].reserve.release(month) { } catch { } // before the due date it must refuse
         _settle();
     }
 
-    function _transfer(uint256 amount, uint256 who) private {
+    function _transfer(Desk storage d, uint256 amount, uint256 who) private {
         address payer = address(uint160(0x5e7a51de0000 + bound(who, 1, 20)));
-        usdc.mint(payer, amount);
+        d.usdc.mint(payer, amount);
         vm.roll(block.number + 1);
         vm.prank(payer);
-        usdc.transfer(address(inbox), amount);
+        d.usdc.transfer(address(d.inbox), amount);
         payments++;
-        ticksSincePayment = 0;
+        d.ticksSincePayment = 0;
     }
 
     // ------------------------------------------------------------ views for the invariants
@@ -102,25 +129,24 @@ contract World is LoopSim {
         for (uint256 i; i < n; ++i) (list[i], m2) = (m2, Calendar.next(m2));
     }
 
-    function booked() external view returns (uint256 income, uint256 tax, uint256 dueTax, uint256 held) {
+    function booked(uint256 i) external view returns (uint256 income, uint256 tax, uint256 dueTax, uint256 held) {
+        Desk storage d = _desks[i];
         uint256[] memory list = months();
-        for (uint256 i; i < list.length; ++i) {
-            (uint128 inc, uint128 t,,) = inbox.totals(list[i], address(usdc));
+        for (uint256 j; j < list.length; ++j) {
+            (uint128 inc, uint128 t,,) = d.inbox.totals(list[j], address(d.usdc));
             income += inc;
             tax += t;
-            if (clock >= reserve.dueAt(list[i])) dueTax += t;
-            held += reserve.held(list[i], address(usdc));
+            if (clock >= d.reserve.dueAt(list[j])) dueTax += t;
+            held += d.reserve.held(list[j], address(d.usdc));
         }
     }
 }
 
 contract SetAsideInvariants is Test {
     World internal world;
-    TestUSDC internal usdc;
 
     function setUp() public {
         world = new World();
-        usdc = world.usdc();
         bytes4[] memory actions = new bytes4[](5);
         actions[0] = World.pay.selector;
         actions[1] = World.payDust.selector;
@@ -131,56 +157,71 @@ contract SetAsideInvariants is Test {
         targetContract(address(world));
     }
 
-    function _bal(address who) internal view returns (uint256) {
-        return usdc.balanceOf(who);
+    function _bal(World.Desk memory d, address who) internal view returns (uint256) {
+        return d.usdc.balanceOf(who);
     }
 
     /// forge-config: default.invariant.runs = 64
     /// forge-config: default.invariant.depth = 40
     /// forge-config: default.invariant.fail-on-revert = true
     function invariant_every_dollar_is_in_one_of_five_places() public view {
-        uint256 sum = _bal(address(world.reserve())) + _bal(world.taxTo()) + _bal(world.savingsTo())
-            + _bal(world.spendTo()) + _bal(address(world.inbox()));
-        assertEq(sum, usdc.totalSupply(), "no tUSDC ends up anywhere else");
-    }
-
-    /// forge-config: default.invariant.runs = 64
-    /// forge-config: default.invariant.depth = 40
-    /// forge-config: default.invariant.fail-on-revert = true
-    function invariant_the_books_match_the_money() public view {
-        (uint256 income, uint256 tax,, uint256 held) = world.booked();
-        assertEq(income, usdc.totalSupply() - _bal(address(world.inbox())), "every dollar that left the Inbox is booked");
-        assertEq(_bal(address(world.reserve())), held, "the Reserve holds exactly what it booked and did not release");
-        assertEq(_bal(address(world.reserve())) + _bal(world.taxTo()), tax, "every tax dollar is locked or paid out");
-    }
-
-    /// forge-config: default.invariant.runs = 64
-    /// forge-config: default.invariant.depth = 40
-    /// forge-config: default.invariant.fail-on-revert = true
-    function invariant_the_tax_address_is_never_paid_early() public view {
-        (,, uint256 dueTax,) = world.booked();
-        assertLe(_bal(world.taxTo()), dueTax, "only months past their due date reach the tax address");
-    }
-
-    /// forge-config: default.invariant.runs = 64
-    /// forge-config: default.invariant.depth = 40
-    /// forge-config: default.invariant.fail-on-revert = true
-    function invariant_each_month_splits_by_its_rule() public view {
-        uint256[] memory list = world.months();
-        for (uint256 i; i < list.length; ++i) {
-            (uint128 income, uint128 tax, uint128 saved, uint128 spent) = world.inbox().totals(list[i], address(usdc));
-            assertEq(uint256(tax) + saved + spent, income, "a month's parts add up to its income");
-            assertLe(uint256(tax) * 10_000, uint256(income) * 2750, "never more than 27.5% to tax");
-            assertLe(uint256(saved) * 10_000, uint256(income) * 2000, "never more than 20% to savings");
+        for (uint256 i; i < 2; ++i) {
+            World.Desk memory d = world.desk(i);
+            uint256 sum = _bal(d, address(d.reserve)) + _bal(d, world.taxTo()) + _bal(d, world.savingsTo())
+                + _bal(d, world.spendTo()) + _bal(d, address(d.inbox));
+            assertEq(sum, d.usdc.totalSupply(), "no tUSDC ends up anywhere else, on either chain");
         }
     }
 
     /// forge-config: default.invariant.runs = 64
     /// forge-config: default.invariant.depth = 40
     /// forge-config: default.invariant.fail-on-revert = true
-    function invariant_two_ticks_after_the_last_payment_only_dust_is_left() public view {
-        if (world.ticksSincePayment() >= 2) {
-            assertLt(_bal(address(world.inbox())), world.MIN(), "a missed payment or piled-up dust is split by then");
+    function invariant_the_books_match_the_money() public view {
+        for (uint256 i; i < 2; ++i) {
+            World.Desk memory d = world.desk(i);
+            (uint256 income, uint256 tax,, uint256 held) = world.booked(i);
+            assertEq(income, d.usdc.totalSupply() - _bal(d, address(d.inbox)), "every dollar that left an Inbox is booked there");
+            assertEq(_bal(d, address(d.reserve)), held, "a Reserve holds exactly what it booked and did not release");
+            assertEq(_bal(d, address(d.reserve)) + _bal(d, world.taxTo()), tax, "every tax dollar is locked or paid out");
+        }
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 40
+    /// forge-config: default.invariant.fail-on-revert = true
+    function invariant_the_tax_address_is_never_paid_early() public view {
+        for (uint256 i; i < 2; ++i) {
+            (,, uint256 dueTax,) = world.booked(i);
+            World.Desk memory d = world.desk(i);
+            assertLe(_bal(d, world.taxTo()), dueTax, "only months past their due date reach the tax address");
+        }
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 40
+    /// forge-config: default.invariant.fail-on-revert = true
+    function invariant_each_month_splits_by_its_chains_rule() public view {
+        uint256[] memory list = world.months();
+        for (uint256 i; i < 2; ++i) {
+            World.Desk memory d = world.desk(i);
+            for (uint256 j; j < list.length; ++j) {
+                (uint128 income, uint128 tax, uint128 saved, uint128 spent) = d.inbox.totals(list[j], address(d.usdc));
+                assertEq(uint256(tax) + saved + spent, income, "a month's parts add up to its income");
+                assertLe(uint256(tax) * 10_000, uint256(income) * d.taxBps, "never more than the chain's tax share");
+                assertLe(uint256(saved) * 10_000, uint256(income) * d.saveBps, "never more than the chain's savings share");
+            }
+        }
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 40
+    /// forge-config: default.invariant.fail-on-revert = true
+    function invariant_two_ticks_after_a_chains_last_payment_only_dust_is_left_there() public view {
+        for (uint256 i; i < 2; ++i) {
+            World.Desk memory d = world.desk(i);
+            if (d.ticksSincePayment >= 2) {
+                assertLt(_bal(d, address(d.inbox)), world.MIN(), "a missed payment or piled-up dust is split by then");
+            }
         }
     }
 }

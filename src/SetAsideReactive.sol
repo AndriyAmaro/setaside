@@ -6,12 +6,13 @@ import { AbstractReactive } from "@reactive/src/base/AbstractReactive.sol";
 import { Calendar } from "./Calendar.sol";
 
 /// @title SetAsideReactive
-/// @notice Lives on Reactive Lasna and holds the owner's rules. Three kinds of events drive it, with no server:
-///         - a payment landing in the Inbox (an ERC-20 Transfer to it, or the Inbox's ReceivedEth): split it by the
-///           token's rule, ignoring dust;
+/// @notice Lives on Reactive Lasna and holds the owner's rules for one Inbox on each chain income is paid on (a prize
+///         lands on whichever chain the organizer pays from). Three kinds of events drive it, with no server:
+///         - a payment landing in an Inbox (an ERC-20 Transfer to it, or the Inbox's ReceivedEth): split it by that
+///           chain's rule for the token, ignoring dust, with a callback to that chain;
 ///         - the network's own clock (Cron10000, about every 3 hours): on a new month, close the last month's
-///           statement; once a month's tax is due, release its reserve to the tax address;
-///         - the Inbox's own events, which confirm each split, statement and release.
+///           statement on every chain; once a month's tax is due, release its reserve to the tax address;
+///         - each Inbox's own events, which confirm its splits, statements and releases.
 contract SetAsideReactive is AbstractReactive {
     struct Rule {
         bool on;
@@ -32,9 +33,19 @@ contract SetAsideReactive is AbstractReactive {
     uint8 public constant RELEASE_REFUSED = 9;
     uint8 public constant RECONCILE_REQUESTED = 10;
 
-    event Decided(bytes32 indexed id, uint8 indexed what, uint256 detail);
+    /// @notice One Inbox on one chain. Its months are its own: income is booked, closed and released on the chain
+    ///         it landed on, so each chain's statement and reserve stand alone.
+    struct Desk {
+        address inbox;
+        uint256 lastClosed; // the last month whose statement this Inbox confirmed
+        address[] tokens; // ERC-20 tokens with a rule here, in the order their rules were first set
+        uint256[] pending; // months with a reserve here not yet released
+    }
+
+    event Decided(uint256 indexed chainId, bytes32 indexed id, uint8 indexed what, uint256 detail);
     event Tick(uint256 indexed month, uint256 pendingMonths);
-    event RuleSet(address indexed token, bool on, uint16 taxBps, uint16 saveBps, uint256 minAmount);
+    event InboxAdded(uint256 indexed chainId, address inbox);
+    event RuleSet(uint256 indexed chainId, address indexed token, bool on, uint16 taxBps, uint16 saveBps, uint256 minAmount);
 
     error NotOwner();
     error InboxAlreadySet();
@@ -42,6 +53,7 @@ contract SetAsideReactive is AbstractReactive {
     error BadRule();
     error UnexpectedLog();
     error ZeroAddress();
+    error TooManyChains();
 
     uint256 public constant TRANSFER_TOPIC = uint256(keccak256("Transfer(address,address,uint256)"));
     uint256 public constant RECEIVED_ETH_TOPIC = uint256(keccak256("ReceivedEth(address,uint256)"));
@@ -60,20 +72,17 @@ contract SetAsideReactive is AbstractReactive {
     ///      Sepolia and ran out after its transfers. 900k leaves a wide margin; fees follow the gas used, not the limit.
     uint64 public constant CALLBACK_GAS = 900_000;
 
+    /// @dev Every tick sends each chain at least one callback; a bound keeps a tick far under the 900k reactive gas cap.
+    uint256 public constant MAX_CHAINS = 4;
+
     address public immutable owner;
-    uint256 public immutable chainId;
-    address public inbox;
+    uint256[] private _chains; // chain ids with an Inbox, in the order they were added
+    mapping(uint256 chainId => Desk) private _desks;
+    mapping(uint256 chainId => mapping(address token => Rule)) public rules;
+    mapping(uint256 chainId => mapping(address token => bool)) private _watched;
 
-    mapping(address token => Rule) public rules;
-    mapping(address token => bool) private _watched;
-    address[] private _tokens; // ERC-20 tokens with a rule, in the order their rules were first set
-    uint256 public lastClosed; // the last month whose statement the Inbox confirmed
-    uint256[] private _pending; // months with a reserve not yet released
-
-    constructor(uint256 chainId_) payable {
+    constructor() payable {
         owner = msg.sender;
-        chainId = chainId_;
-        lastClosed = Calendar.previous(Calendar.monthOf(block.timestamp));
         SYSTEM.subscribe(block.chainid, CRON_SOURCE, CRON10000_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
@@ -82,33 +91,57 @@ contract SetAsideReactive is AbstractReactive {
         _;
     }
 
-    /// @notice The Inbox needs this contract's address, so it is deployed after and wired in once.
-    function setInbox(address inbox_) external onlyOwner {
-        if (inbox != address(0) || inbox_ == address(0)) revert InboxAlreadySet();
-        inbox = inbox_;
+    /// @notice Wires in the Inbox of one chain, once. An Inbox needs this contract's address, so it is deployed after;
+    ///         its first month to close is the one before it was added.
+    function addInbox(uint256 chainId_, address inbox_) external onlyOwner {
+        if (inbox_ == address(0)) revert ZeroAddress();
+        Desk storage desk = _desks[chainId_];
+        if (desk.inbox != address(0)) revert InboxAlreadySet();
+        if (_chains.length == MAX_CHAINS) revert TooManyChains();
+        desk.inbox = inbox_;
+        desk.lastClosed = Calendar.previous(Calendar.monthOf(block.timestamp));
+        _chains.push(chainId_);
         uint256[5] memory topics =
             [RECEIVED_ETH_TOPIC, SET_ASIDE_TOPIC, MONTH_CLOSED_TOPIC, MONTH_RELEASED_TOPIC, RELEASE_REFUSED_TOPIC];
         for (uint256 i; i < topics.length; ++i) {
-            SYSTEM.subscribe(chainId, inbox_, topics[i], REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+            SYSTEM.subscribe(chainId_, inbox_, topics[i], REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         }
+        emit InboxAdded(chainId_, inbox_);
     }
 
-    /// @notice How to split payments in `token` (address(0) for ETH). The first rule for a token subscribes to its
-    ///         transfers into the Inbox; turning a rule off leaves its payments untouched in the Inbox.
-    function setRule(address token, bool on, uint16 taxBps, uint16 saveBps, uint256 minAmount) external onlyOwner {
-        if (inbox == address(0)) revert NoInbox();
+    /// @notice How to split payments in `token` (address(0) for ETH) on one chain; a token address means nothing on
+    ///         another chain. The first rule for a token subscribes to its transfers into that chain's Inbox; turning a
+    ///         rule off leaves its payments untouched in the Inbox.
+    function setRule(uint256 chainId_, address token, bool on, uint16 taxBps, uint16 saveBps, uint256 minAmount)
+        external
+        onlyOwner
+    {
+        Desk storage desk = _desks[chainId_];
+        if (desk.inbox == address(0)) revert NoInbox();
         if (uint256(taxBps) + saveBps > 10_000) revert BadRule();
-        rules[token] = Rule(on, taxBps, saveBps, minAmount);
-        if (token != address(0) && !_watched[token]) {
-            _watched[token] = true;
-            _tokens.push(token);
-            SYSTEM.subscribe(chainId, token, TRANSFER_TOPIC, REACTIVE_IGNORE, uint256(uint160(inbox)), REACTIVE_IGNORE);
+        rules[chainId_][token] = Rule(on, taxBps, saveBps, minAmount);
+        if (token != address(0) && !_watched[chainId_][token]) {
+            _watched[chainId_][token] = true;
+            desk.tokens.push(token);
+            SYSTEM.subscribe(chainId_, token, TRANSFER_TOPIC, REACTIVE_IGNORE, uint256(uint160(desk.inbox)), REACTIVE_IGNORE);
         }
-        emit RuleSet(token, on, taxBps, saveBps, minAmount);
+        emit RuleSet(chainId_, token, on, taxBps, saveBps, minAmount);
     }
 
-    function pendingMonths() external view returns (uint256[] memory) {
-        return _pending;
+    function chains() external view returns (uint256[] memory) {
+        return _chains;
+    }
+
+    function inboxOf(uint256 chainId_) external view returns (address) {
+        return _desks[chainId_].inbox;
+    }
+
+    function lastClosed(uint256 chainId_) external view returns (uint256) {
+        return _desks[chainId_].lastClosed;
+    }
+
+    function pendingMonths(uint256 chainId_) external view returns (uint256[] memory) {
+        return _desks[chainId_].pending;
     }
 
     function dueAt(uint256 month) public pure returns (uint256) {
@@ -120,50 +153,54 @@ contract SetAsideReactive is AbstractReactive {
             _onTick();
             return;
         }
-        if (log_.chainId != chainId || inbox == address(0)) revert UnexpectedLog();
+        Desk storage desk = _desks[log_.chainId];
+        address inbox = desk.inbox;
+        if (inbox == address(0)) revert UnexpectedLog();
         if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox && log_.data.length == 32) {
             _onIncome(log_, log_.contractAddress, address(uint160(log_.topic1)), abi.decode(log_.data, (uint256)));
         } else if (log_.contractAddress == inbox) {
-            _onInbox(log_);
+            _onInbox(log_, desk);
         } else {
             revert UnexpectedLog();
         }
     }
 
     function _onIncome(LogRecord calldata log_, address token, address payer, uint256 amount) internal {
-        bytes32 id = keccak256(abi.encode(log_.chainId, log_.txHash, log_.logIndex));
-        Rule memory rule = rules[token];
+        uint256 chainId_ = log_.chainId;
+        bytes32 id = keccak256(abi.encode(chainId_, log_.txHash, log_.logIndex));
+        Rule memory rule = rules[chainId_][token];
         if (!rule.on) {
-            emit Decided(id, SKIP_NO_RULE, amount);
+            emit Decided(chainId_, id, SKIP_NO_RULE, amount);
             return;
         }
         if (amount < rule.minAmount) {
-            emit Decided(id, SKIP_DUST, amount);
+            emit Decided(chainId_, id, SKIP_DUST, amount);
             return;
         }
-        _callback(abi.encodeWithSignature(
+        _callback(chainId_, abi.encodeWithSignature(
             "split(address,address,address,uint256,uint16,uint16,bytes32)",
             address(0), token, payer, amount, rule.taxBps, rule.saveBps, id
         ));
-        emit Decided(id, SPLIT_REQUESTED, amount);
+        emit Decided(chainId_, id, SPLIT_REQUESTED, amount);
     }
 
-    function _onInbox(LogRecord calldata log_) internal {
+    function _onInbox(LogRecord calldata log_, Desk storage desk) internal {
         uint256 t = log_.topic0;
+        uint256 chainId_ = log_.chainId;
         if (t == RECEIVED_ETH_TOPIC) {
             _onIncome(log_, address(0), address(uint160(log_.topic1)), abi.decode(log_.data, (uint256)));
         } else if (t == SET_ASIDE_TOPIC) {
             uint256 month = log_.topic3;
-            if (!_isPending(month)) _pending.push(month);
-            emit Decided(bytes32(log_.topic1), HELD, month);
+            if (!_isPending(desk, month)) desk.pending.push(month);
+            emit Decided(chainId_, bytes32(log_.topic1), HELD, month);
         } else if (t == MONTH_CLOSED_TOPIC) {
-            if (log_.topic1 > lastClosed) lastClosed = log_.topic1;
-            emit Decided(bytes32(log_.topic1), CLOSED, log_.topic1);
+            if (log_.topic1 > desk.lastClosed) desk.lastClosed = log_.topic1;
+            emit Decided(chainId_, bytes32(log_.topic1), CLOSED, log_.topic1);
         } else if (t == MONTH_RELEASED_TOPIC) {
-            _drop(log_.topic1);
-            emit Decided(bytes32(log_.topic1), RELEASED, log_.topic1);
+            _drop(desk, log_.topic1);
+            emit Decided(chainId_, bytes32(log_.topic1), RELEASED, log_.topic1);
         } else if (t == RELEASE_REFUSED_TOPIC) {
-            emit Decided(bytes32(log_.topic1), RELEASE_REFUSED, log_.topic1); // stays pending: asked again next tick
+            emit Decided(chainId_, bytes32(log_.topic1), RELEASE_REFUSED, log_.topic1); // stays pending: asked again next tick
         } else {
             revert UnexpectedLog();
         }
@@ -173,62 +210,71 @@ contract SetAsideReactive is AbstractReactive {
     function _onTick() internal {
         uint256 current = Calendar.monthOf(block.timestamp);
         uint256 last = Calendar.previous(current);
-        if (inbox != address(0) && lastClosed < last) {
-            _callback(abi.encodeWithSignature("closeMonth(address,uint256)", address(0), last));
-            emit Decided(bytes32(last), CLOSE_REQUESTED, last);
+        uint256 pending;
+        for (uint256 c; c < _chains.length; ++c) {
+            uint256 chainId_ = _chains[c];
+            Desk storage desk = _desks[chainId_];
+            if (desk.lastClosed < last) {
+                _callback(chainId_, abi.encodeWithSignature("closeMonth(address,uint256)", address(0), last));
+                emit Decided(chainId_, bytes32(last), CLOSE_REQUESTED, last);
+            }
+            for (uint256 i; i < desk.pending.length; ++i) {
+                uint256 month = desk.pending[i];
+                if (block.timestamp < dueAt(month)) continue;
+                _callback(chainId_, abi.encodeWithSignature("release(address,uint256)", address(0), month));
+                emit Decided(chainId_, bytes32(month), RELEASE_REQUESTED, month);
+            }
+            _reconcile(chainId_, desk);
+            pending += desk.pending.length;
         }
-        for (uint256 i; i < _pending.length; ++i) {
-            uint256 month = _pending[i];
-            if (block.timestamp < dueAt(month)) continue;
-            _callback(abi.encodeWithSignature("release(address,uint256)", address(0), month));
-            emit Decided(bytes32(month), RELEASE_REQUESTED, month);
-        }
-        _reconcile();
-        emit Tick(current, _pending.length);
+        emit Tick(current, pending);
     }
 
-    /// @dev One callback per tick for every token with a rule on: the Inbox splits what has sat there since the
-    ///      last tick, so a payment that landed while this contract was paused is split one or two ticks later.
-    function _reconcile() internal {
+    /// @dev One callback per tick and chain for the tokens with a rule on there: the Inbox splits what has sat there
+    ///      since the last tick, so a payment that landed while this contract was paused is split one or two ticks later.
+    function _reconcile(uint256 chainId_, Desk storage desk) internal {
+        address[] storage watched = desk.tokens;
         uint256 n;
-        for (uint256 i; i < _tokens.length; ++i) if (rules[_tokens[i]].on) ++n;
-        if (n == 0 || inbox == address(0)) return;
+        for (uint256 i; i < watched.length; ++i) if (rules[chainId_][watched[i]].on) ++n;
+        if (n == 0) return;
         address[] memory tokens = new address[](n);
         uint16[] memory taxBps = new uint16[](n);
         uint16[] memory saveBps = new uint16[](n);
         uint256[] memory minAmount = new uint256[](n);
         uint256 j;
-        for (uint256 i; i < _tokens.length; ++i) {
-            Rule memory rule = rules[_tokens[i]];
+        for (uint256 i; i < watched.length; ++i) {
+            Rule memory rule = rules[chainId_][watched[i]];
             if (!rule.on) continue;
-            (tokens[j], taxBps[j], saveBps[j], minAmount[j]) = (_tokens[i], rule.taxBps, rule.saveBps, rule.minAmount);
+            (tokens[j], taxBps[j], saveBps[j], minAmount[j]) = (watched[i], rule.taxBps, rule.saveBps, rule.minAmount);
             ++j;
         }
-        _callback(abi.encodeWithSignature(
+        _callback(chainId_, abi.encodeWithSignature(
             "reconcile(address,address[],uint16[],uint16[],uint256[])", address(0), tokens, taxBps, saveBps, minAmount
         ));
-        emit Decided(bytes32(0), RECONCILE_REQUESTED, n);
+        emit Decided(chainId_, bytes32(0), RECONCILE_REQUESTED, n);
     }
 
-    function _isPending(uint256 month) internal view returns (bool) {
-        for (uint256 i; i < _pending.length; ++i) if (_pending[i] == month) return true;
+    function _isPending(Desk storage desk, uint256 month) internal view returns (bool) {
+        for (uint256 i; i < desk.pending.length; ++i) if (desk.pending[i] == month) return true;
         return false;
     }
 
-    function _drop(uint256 month) internal {
-        for (uint256 i; i < _pending.length; ++i) {
-            if (_pending[i] == month) {
-                _pending[i] = _pending[_pending.length - 1];
-                _pending.pop();
+    function _drop(Desk storage desk, uint256 month) internal {
+        uint256[] storage list = desk.pending;
+        for (uint256 i; i < list.length; ++i) {
+            if (list[i] == month) {
+                list[i] = list[list.length - 1];
+                list.pop();
                 return;
             }
         }
     }
 
-    function _callback(bytes memory payload) internal {
+    /// @dev Every callback goes back to the chain whose event or desk asked for it, never to another chain's Inbox.
+    function _callback(uint256 chainId_, bytes memory payload) internal {
         SYSTEM.requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0({
-            chainId: chainId,
-            recipient: inbox,
+            chainId: chainId_,
+            recipient: _desks[chainId_].inbox,
             gasLimit: CALLBACK_GAS,
             payload: payload
         }));

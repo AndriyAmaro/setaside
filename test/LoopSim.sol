@@ -63,7 +63,8 @@ contract SystemStub {
 /// @notice A small stand-in for the Reactive network inside Foundry (adapted from the Tally Reactive loop
 ///         simulator, with topic filters): events matching a subscription are delivered to react(), and requested
 ///         callbacks are delivered through the proxy with the first payload argument set to the reactive contract,
-///         the way the network does it, until nothing moves. `_tick` delivers a network clock event.
+///         the way the network does it, until nothing moves. `_tick` delivers a network clock event. Contracts live
+///         on CHAIN unless `chainOf` puts them on another chain; a callback must name its recipient's chain.
 abstract contract LoopSim is Test {
     address internal constant SYSTEM = 0x8888888888888888888888888888888888888888;
     address internal constant CRON_SOURCE = 0x0000000000000000000000000000000000fffFfF;
@@ -71,6 +72,8 @@ abstract contract LoopSim is Test {
     uint256 internal constant CHAIN = 84532; // Base Sepolia
 
     address internal proxy = makeAddr("callbackProxy");
+    mapping(address => uint256) internal chainOf; // contracts on a chain other than CHAIN
+    mapping(uint256 => address) internal proxyOf; // the callback proxy of a chain other than CHAIN
     IReactive internal simReactive;
     uint256 internal reactsDelivered;
     uint256 internal callbacksDelivered;
@@ -116,7 +119,7 @@ abstract contract LoopSim is Test {
                 if (logs[i].topics.length == 0) continue;
                 _remember(logs[i]);
                 IReactive.LogRecord memory r = _record(logs[i]);
-                if (!_system().matches(CHAIN, logs[i].emitter, [r.topic0, r.topic1, r.topic2, r.topic3])) continue;
+                if (!_system().matches(r.chainId, logs[i].emitter, [r.topic0, r.topic1, r.topic2, r.topic3])) continue;
                 vm.prank(SYSTEM);
                 simReactive.react(r);
                 reacted++;
@@ -126,7 +129,8 @@ abstract contract LoopSim is Test {
                 bytes memory payload = calls[i].payload;
                 bytes32 sender = bytes32(uint256(uint160(address(simReactive))));
                 assembly { mstore(add(payload, 36), sender) } // first argument: 32 (length) + 4 (selector)
-                vm.prank(proxy);
+                require(_chain(calls[i].recipient) == calls[i].chainId, "callback sent to another chain");
+                vm.prank(_proxy(calls[i].chainId));
                 (bool ok, bytes memory err) = calls[i].recipient.call{ gas: calls[i].gasLimit }(payload);
                 if (!ok) assembly { revert(add(err, 32), mload(err)) }
             }
@@ -135,6 +139,16 @@ abstract contract LoopSim is Test {
             if (reacted == 0 && calls.length == 0) return;
         }
         revert("loop did not settle in 16 rounds");
+    }
+
+    function _chain(address a) internal view returns (uint256) {
+        uint256 c = chainOf[a];
+        return c == 0 ? CHAIN : c;
+    }
+
+    function _proxy(uint256 chainId) internal view returns (address) {
+        address p = proxyOf[chainId];
+        return p == address(0) ? proxy : p;
     }
 
     function _remember(Vm.Log memory l) internal {
@@ -151,7 +165,7 @@ abstract contract LoopSim is Test {
     }
 
     function _record(Vm.Log memory l) internal returns (IReactive.LogRecord memory r) {
-        r.chainId = CHAIN;
+        r.chainId = _chain(l.emitter);
         r.contractAddress = l.emitter;
         r.topic0 = uint256(l.topics[0]);
         if (l.topics.length > 1) r.topic1 = uint256(l.topics[1]);

@@ -66,14 +66,14 @@ contract SetAsideTest is LoopSim {
     function setUp() public {
         vm.warp(NOV_12);
         _installSystem();
-        reactive = new SetAsideReactive(CHAIN);
+        reactive = new SetAsideReactive();
         simReactive = IReactive(payable(address(reactive)));
         inbox = new Inbox(IPayable(payable(proxy)), address(reactive), taxTo, spendTo, savingsTo);
         reserve = inbox.reserve();
-        reactive.setInbox(address(inbox));
+        reactive.addInbox(CHAIN, address(inbox));
         usdc = new TestUSDC();
-        reactive.setRule(address(usdc), true, 2750, 2000, 10 * USDC); // 27.5% tax, 20% savings, under 10 is dust
-        reactive.setRule(address(0), true, 2750, 0, 0.001 ether);
+        reactive.setRule(CHAIN, address(usdc), true, 2750, 2000, 10 * USDC); // 27.5% tax, 20% savings, under 10 is dust
+        reactive.setRule(CHAIN, address(0), true, 2750, 0, 0.001 ether);
         _settle();
     }
 
@@ -96,7 +96,7 @@ contract SetAsideTest is LoopSim {
         (uint256 income, uint256 tax, uint256 saved, uint256 spent) = inbox.totals(202611, address(usdc));
         assertEq(income, 1000 * USDC);
         assertEq(tax + saved + spent, income);
-        uint256[] memory pending = reactive.pendingMonths();
+        uint256[] memory pending = reactive.pendingMonths(CHAIN);
         assertEq(pending.length, 1);
         assertEq(pending[0], 202611);
         assertEq(callbacksDelivered, 1, "one callback per payment");
@@ -146,7 +146,7 @@ contract SetAsideTest is LoopSim {
     }
 
     function test_a_rule_switched_off_leaves_payments_in_the_inbox() public {
-        reactive.setRule(address(usdc), false, 2750, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(usdc), false, 2750, 2000, 10 * USDC);
         _pay(1000 * USDC);
         assertEq(callbacksDelivered, 0);
         assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC);
@@ -204,7 +204,7 @@ contract SetAsideTest is LoopSim {
         assertEq(usdc.balanceOf(spendTo), 525 * USDC);
         (uint128 income,,,) = inbox.totals(202611, address(usdc));
         assertEq(income, 1000 * USDC, "booked in the month like any split");
-        assertEq(reactive.pendingMonths().length, 1, "and its reserve is released when due");
+        assertEq(reactive.pendingMonths(CHAIN).length, 1, "and its reserve is released when due");
     }
 
     function test_a_fresh_payment_is_never_reconciled_so_its_own_split_still_lands() public {
@@ -233,7 +233,7 @@ contract SetAsideTest is LoopSim {
         _tick(NOV_12 + 3 hours);
         _tick(NOV_12 + 6 hours);
         assertEq(usdc.balanceOf(address(inbox)), 5 * USDC);
-        reactive.setRule(address(usdc), false, 2750, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(usdc), false, 2750, 2000, 10 * USDC);
         deal(address(usdc), address(inbox), 1000 * USDC);
         _tick(NOV_12 + 9 hours);
         _tick(NOV_12 + 12 hours);
@@ -247,7 +247,7 @@ contract SetAsideTest is LoopSim {
         assertFalse(inbox.closed(202611), "the month is not over");
         _tick(DEC_1 + 2 hours);
         assertTrue(inbox.closed(202611));
-        assertEq(reactive.lastClosed(), 202611);
+        assertEq(reactive.lastClosed(CHAIN), 202611);
         assertTrue(_saw(address(inbox), keccak256("StatementLine(uint256,address,uint256,uint256,uint256,uint256)"), bytes32(uint256(202611))));
         uint256 callbacks = callbacksDelivered;
         _tick(DEC_1 + 5 hours);
@@ -262,7 +262,7 @@ contract SetAsideTest is LoopSim {
         _tick(DEC_20 + 2 hours);
         assertEq(usdc.balanceOf(taxTo), 275 * USDC);
         assertEq(usdc.balanceOf(address(reserve)), 0);
-        assertEq(reactive.pendingMonths().length, 0);
+        assertEq(reactive.pendingMonths(CHAIN).length, 0);
         uint256 callbacks = callbacksDelivered;
         _tick(DEC_20 + 5 hours);
         assertEq(callbacksDelivered, callbacks + 1, "nothing left to release: the next tick sends only its reconcile");
@@ -275,7 +275,7 @@ contract SetAsideTest is LoopSim {
         _settle();
         assertEq(usdc.balanceOf(taxTo), 0);
         assertTrue(_saw(address(inbox), keccak256("ReleaseRefused(uint256,uint256)"), bytes32(uint256(202611))));
-        assertEq(reactive.pendingMonths().length, 1);
+        assertEq(reactive.pendingMonths(CHAIN).length, 1);
     }
 
     function test_the_reserve_has_no_owner_and_pays_only_the_tax_address() public {
@@ -314,14 +314,14 @@ contract SetAsideTest is LoopSim {
     function test_rules_and_wiring_are_the_owner_s() public {
         vm.startPrank(makeAddr("stranger"));
         vm.expectRevert(SetAsideReactive.NotOwner.selector);
-        reactive.setRule(address(usdc), true, 10_000, 0, 0);
+        reactive.setRule(CHAIN, address(usdc), true, 10_000, 0, 0);
         vm.expectRevert(Inbox.NotOwner.selector);
         inbox.sweep(address(usdc), 1, makeAddr("stranger"));
         vm.stopPrank();
         vm.expectRevert(SetAsideReactive.BadRule.selector);
-        reactive.setRule(address(usdc), true, 9000, 2000, 0);
+        reactive.setRule(CHAIN, address(usdc), true, 9000, 2000, 0);
         vm.expectRevert(SetAsideReactive.InboxAlreadySet.selector);
-        reactive.setInbox(makeAddr("other"));
+        reactive.addInbox(CHAIN, makeAddr("other"));
     }
 
     function test_subscriptions_cover_the_clock_the_inbox_and_each_ruled_token() public view {
@@ -377,8 +377,8 @@ contract SetAsideTest is LoopSim {
         assertTrue(_saw(address(inbox), keccak256("SplitSkipped(bytes32,address,uint8)"), keccak256("too much")));
         assertEq(usdc.balanceOf(address(inbox)), 1000 * USDC);
         vm.expectRevert(SetAsideReactive.BadRule.selector);
-        reactive.setRule(address(usdc), true, 8000, 2001, 10 * USDC);
-        reactive.setRule(address(usdc), true, 8000, 2000, 10 * USDC); // exactly 100% is a valid rule
+        reactive.setRule(CHAIN, address(usdc), true, 8000, 2001, 10 * USDC);
+        reactive.setRule(CHAIN, address(usdc), true, 8000, 2000, 10 * USDC); // exactly 100% is a valid rule
     }
 
     function test_only_the_inbox_runs_its_own_transfers() public {
@@ -387,7 +387,7 @@ contract SetAsideTest is LoopSim {
     }
 
     function test_a_rule_without_tax_holds_nothing_in_the_reserve() public {
-        reactive.setRule(address(usdc), true, 0, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(usdc), true, 0, 2000, 10 * USDC);
         _pay(1000 * USDC);
         assertEq(reserve.tokensOf(202611).length, 0);
         assertFalse(_saw(address(reserve), keccak256("Held(uint256,address,uint256)"), bytes32(uint256(202611))));
@@ -457,7 +457,7 @@ contract SetAsideTest is LoopSim {
 
     function test_a_token_that_refuses_a_transfer_is_reported_and_its_money_stays_put() public {
         RefusingToken bad = new RefusingToken(address(inbox)); // returns false on any transfer out of the Inbox
-        reactive.setRule(address(bad), true, 2750, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(bad), true, 2750, 2000, 10 * USDC);
         _settle();
         bad.mint(payer, 1000 * USDC);
         vm.prank(payer);
@@ -470,7 +470,7 @@ contract SetAsideTest is LoopSim {
 
     function test_the_reserve_reverts_a_release_a_token_refuses() public {
         RefusingToken bad = new RefusingToken(address(reserve)); // refuses only what leaves the Reserve
-        reactive.setRule(address(bad), true, 2750, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(bad), true, 2750, 2000, 10 * USDC);
         _settle();
         bad.mint(payer, 1000 * USDC);
         vm.prank(payer);
@@ -483,9 +483,9 @@ contract SetAsideTest is LoopSim {
     }
 
     function test_rules_need_the_inbox_first() public {
-        SetAsideReactive fresh = new SetAsideReactive(CHAIN);
+        SetAsideReactive fresh = new SetAsideReactive();
         vm.expectRevert(SetAsideReactive.NoInbox.selector);
-        fresh.setRule(address(usdc), true, 2750, 2000, 0);
+        fresh.setRule(CHAIN, address(usdc), true, 2750, 2000, 0);
     }
 
     function test_forged_logs_never_tick_split_or_book_a_month() public {
@@ -516,7 +516,7 @@ contract SetAsideTest is LoopSim {
         vm.prank(SYSTEM);
         vm.expectRevert(SetAsideReactive.UnexpectedLog.selector);
         reactive.react(r);
-        assertEq(reactive.pendingMonths().length, 0);
+        assertEq(reactive.pendingMonths(CHAIN).length, 0);
     }
 
     function test_a_payment_of_exactly_the_minimum_is_split() public {
@@ -525,7 +525,7 @@ contract SetAsideTest is LoopSim {
     }
 
     function test_with_every_rule_off_a_tick_costs_no_callback() public {
-        reactive.setRule(address(usdc), false, 2750, 2000, 10 * USDC);
+        reactive.setRule(CHAIN, address(usdc), false, 2750, 2000, 10 * USDC);
         uint256 callbacks = callbacksDelivered;
         _tick(NOV_12 + 3 hours);
         assertEq(callbacksDelivered, callbacks);
@@ -535,19 +535,19 @@ contract SetAsideTest is LoopSim {
         _pay(1000 * USDC);
         vm.warp(DEC_1 + 1 hours);
         _pay(1000 * USDC);
-        assertEq(reactive.pendingMonths().length, 2, "November and December");
+        assertEq(reactive.pendingMonths(CHAIN).length, 2, "November and December");
     }
 
     function test_a_release_confirmed_twice_leaves_the_reactive_contract_working() public {
         _pay(1000 * USDC);
         _tick(DEC_1 + 2 hours);
         _tick(DEC_20 + 2 hours);
-        assertEq(reactive.pendingMonths().length, 0);
+        assertEq(reactive.pendingMonths(CHAIN).length, 0);
         vm.prank(proxy); // the same release delivered again: the Inbox confirms an empty release
         inbox.release(address(reactive), 202611);
         _settle(); // the reactive contract drops a month it no longer has, without reverting
         _pay(1000 * USDC);
-        assertEq(reactive.pendingMonths().length, 1, "and the next payment still lands");
+        assertEq(reactive.pendingMonths(CHAIN).length, 1, "and the next payment still lands");
     }
 
     function test_the_test_dollar_behaves_like_an_erc20() public {
