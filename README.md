@@ -215,8 +215,9 @@ statement page shows it within five minutes. On Base Sepolia the page itself wal
 
 Each payment is one reactive transaction to decide, one callback to split, and one reactive transaction to confirm;
 each clock tick is one reactive transaction (about 8 a day) and one reconcile callback per chain. Measured on Lasna:
-a payment costs about 0.028 lREACT, and a one-chain tick cost 0.0153 lREACT. Callbacks are paid in each chain's ETH
-by its Inbox: about 6e-7 ETH on Base Sepolia, and next to nothing on Ethereum Sepolia, where the Reactive relayer
+a payment costs about 0.028 lREACT, and a tick costs 0.0153 lREACT with one chain and 0.0201 with two (the first v3 tick, [`0x2cbf9b90…`](https://lasna.reactscan.net/tx/0x2cbf9b90c3f9c9261598681312e45c333d919a93c1ef4978059af6ceed42aaa5)),
+so the clock alone burns about 0.16 lREACT a day. Callbacks are paid in each chain's ETH
+by its Inbox: about 6e-7 ETH on Base Sepolia, and about 1e-11 ETH on Ethereum Sepolia, where the Reactive relayer
 pays about 20 wei of gas. Two lessons set the callback gas limits. From the first deployment
 ([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the limit
 for itself (of 500k, the split received about 318k and ran out after its transfers), so Base Sepolia gets 900k. From
