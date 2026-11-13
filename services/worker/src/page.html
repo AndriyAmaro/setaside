@@ -43,7 +43,10 @@ p { margin: 0 0 1rem; max-width: 64ch; }
 section { margin-top: 3rem; }
 .card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1.1rem 1.25rem; }
 .stale { background: var(--warn-bg); color: var(--warn); padding: 0.5rem 0.75rem; border-radius: 6px; display: inline-block; }
-.inbox { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 1rem; }
+.inbox { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.rules { margin: 0 0 0.5rem; padding-left: 1.1rem; }
+.rules li { margin: 0.15rem 0; }
+.inbox .row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 .inbox .addr { font-weight: 600; }
 button { font: inherit; font-weight: 500; color: var(--card); background: var(--ink); border: 0; border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -101,17 +104,13 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
     <h1>SetAside</h1>
     <p class="lede">My hackathon prizes arrive in crypto, on different chains, and part of each one belongs to the tax office. So every payment to my inbox is split the moment it lands, by a Reactive Network contract: the tax is locked until it is due, a share goes to savings, the rest is mine to spend.</p>
     <p class="small muted" id="fresh" aria-live="polite">Reading the chains…</p>
-    <div class="inbox card">
-      <span class="muted">Pay me here (Base Sepolia):</span>
-      <span class="addr mono" id="inbox-addr"></span>
-      <button type="button" id="copy">Copy address</button>
-    </div>
+    <div class="inbox card" id="inboxes"><span class="muted">Reading the Inbox addresses…</span></div>
   </header>
 
   <section aria-labelledby="try-title" id="try" hidden>
     <h2 id="try-title">Try it with your own wallet</h2>
     <div class="card">
-      <p>Take 100 test dollars from the faucet and pay them to the Inbox. The reactive contract splits the payment about a second later, and this box finds the split on-chain as soon as it lands. You need a browser wallet on Base Sepolia with a little test ETH for gas.</p>
+      <p>Take 100 test dollars from the faucet and pay them to the Inbox on Base Sepolia. The reactive contract splits the payment seconds later, and this box finds the split on-chain as soon as it lands. You need a browser wallet on Base Sepolia with a little test ETH for gas.</p>
       <div class="try-steps">
         <button type="button" id="try-connect">Connect wallet</button>
         <button type="button" id="try-faucet" disabled>Get 100 tUSDC</button>
@@ -138,7 +137,7 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th scope="col">Received (UTC)</th><th scope="col">From</th><th scope="col" class="n">Amount</th>
+          <th scope="col">Received (UTC), chain</th><th scope="col">From</th><th scope="col" class="n">Amount</th>
           <th scope="col" class="n">Tax locked</th><th scope="col" class="n">Saved</th><th scope="col" class="n">Spending</th>
           <th scope="col" class="n">In reais</th><th scope="col" class="n">Split after</th><th scope="col">Transactions</th>
         </tr></thead>
@@ -152,11 +151,12 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
     <div class="grid" id="alone"></div>
   </section>
 
-  <footer>Testnet demo with a test dollar (tUSDC): Base Sepolia and Reactive Lasna. Built for the Reactive Omni Buildathon. Raw data: <a href="/api/statement">/api/statement</a>.</footer>
+  <footer>Testnet demo with a test dollar (tUSDC): Base Sepolia, Ethereum Sepolia and Reactive Lasna. Built for the Reactive Omni Buildathon. Raw data: <a href="/api/statement">/api/statement</a>.</footer>
 </main>
 <script>
 "use strict";
-const EXPLORER = { base: "https://sepolia.basescan.org/", lasna: "https://lasna.reactscan.net/" };
+const EXPLORER = { lasna: "https://lasna.reactscan.net/" };
+const LABEL = { lasna: "Reactive Lasna" };
 let data = null;
 
 function el(tag, props, ...kids) {
@@ -189,7 +189,7 @@ function renderLast() {
   const part = (cls, label, x, extra) => el("div", { class: cls }, el("div", { class: "k" }, label), el("div", { class: "v" }, `${num(x)} ${p.symbol}`), extra && el("div", { class: "small muted" }, extra));
   node.replaceChildren(
     el("div", { class: "split-head" },
-      el("div", {}, el("div", { class: "split-amount" }, `${num(p.amount)} ${p.symbol}`), el("div", { class: "muted" }, `from ${short(p.payer ?? "")} on ${when(p.receivedAt ?? p.splitAt)}${p.brl !== null ? `, ${brl(p.brl)}` : ""}`)),
+      el("div", {}, el("div", { class: "split-amount" }, `${num(p.amount)} ${p.symbol}`), el("div", { class: "muted" }, `on ${p.chainLabel}, from ${short(p.payer ?? "")} on ${when(p.receivedAt ?? p.splitAt)}${p.brl !== null ? `, ${brl(p.brl)}` : ""}`)),
       p.loopS !== null && el("div", { class: "muted" }, `split ${p.loopS.toFixed(1)} s after it landed, with no server in the way`)),
     el("div", { class: "bar", role: "img", "aria-label": `Split: ${pct(p.tax)} tax, ${pct(p.saved)} savings, ${pct(p.spent)} spending` },
       el("div", { class: "tax grow", style: `width:${pct(p.tax)}` }, pct(p.tax)),
@@ -199,7 +199,7 @@ function renderLast() {
       part("tax", "Tax, locked", p.tax, due ? `until ${when(due, true)}` : null),
       part("save", "Savings", p.saved, null),
       part("spend", "Spending", p.spent, null)),
-    el("ol", { class: "steps" }, p.steps.map((s) => el("li", {}, `${s.what} (${s.chain === "lasna" ? "Reactive Lasna" : "Base Sepolia"}, block ${s.block.toLocaleString("en-US")}) `, tx(s.chain, s.tx)))));
+    el("ol", { class: "steps" }, p.steps.map((s) => el("li", {}, `${s.what} (${LABEL[s.chain] ?? s.chain}, block ${s.block.toLocaleString("en-US")}) `, tx(s.chain, s.tx)))));
 }
 
 function renderMonths() {
@@ -208,7 +208,8 @@ function renderMonths() {
   node.replaceChildren(...data.months.map((m) => {
     const lines = Object.values(m.lines);
     const sum = (k) => lines.reduce((a, l) => a + l[k], 0);
-    const amounts = (k) => lines.map((l) => `${num(l[k])} ${l.symbol}`).join(", ") || "none";
+    const amounts = (k) => lines.map((l) => `${num(l[k])} ${l.symbol} on ${l.chainLabel}`).join(", ") || "none";
+    const desks = Object.values(m.desks);
     const rate = data.ptaxDates?.[m.month];
     return el("div", { class: "card" },
       el("div", { class: "month-head" },
@@ -223,15 +224,15 @@ function renderMonths() {
         el("div", {}, el("dt", {}, "Payments"), el("dd", {}, String(sum("count"))))),
       el("p", { class: "small muted", style: "margin:0.75rem 0 0" },
         rate ? `Dollar at R$ ${data.ptax?.[m.month] ?? ""} (PTAX buy, ${rate}). ` : "",
-        m.closedTx ? el("span", {}, "Statement on-chain: ", tx("base", m.closedTx), ". ") : "",
-        m.releasedTx ? el("span", {}, "Released: ", tx("base", m.releasedTx), ". ") : "",
+        desks.filter((d) => d.closedTx).length ? el("span", {}, "Statement on-chain: ", ...desks.filter((d) => d.closedTx).flatMap((d, i) => [i ? ", " : "", tx(d.chain, d.closedTx, d.label)]), ". ") : "",
+        desks.filter((d) => d.releasedTx).length ? el("span", {}, "Released: ", ...desks.filter((d) => d.releasedTx).flatMap((d, i) => [i ? ", " : "", tx(d.chain, d.releasedTx, d.label)]), ". ") : "",
         el("a", { href: `/statement/${m.month}.csv` }, "Download the CSV for the accountant")));
   }));
 }
 
 function renderPayments() {
   const rows = data.incomes.map((p) => el("tr", {},
-    el("td", {}, when(p.receivedAt ?? p.splitAt)),
+    el("td", {}, when(p.receivedAt ?? p.splitAt), el("div", { class: "small muted" }, p.chainLabel)),
     el("td", {}, p.payer ? short(p.payer) : p.reconciled ? "missed while paused" : ""),
     el("td", { class: "n" }, `${num(p.amount)} ${p.symbol}`),
     el("td", { class: "n" }, p.tax !== undefined ? num(p.tax)
@@ -240,33 +241,47 @@ function renderPayments() {
     el("td", { class: "n" }, p.spent === undefined ? "" : num(p.spent)),
     el("td", { class: "n" }, brl(p.brl)),
     el("td", { class: "n" }, p.loopS === null ? "" : `${p.loopS.toFixed(1)} s`),
-    el("td", {}, p.paidTx && tx("base", p.paidTx, "paid"), p.paidTx && p.splitTx ? ", " : "", p.splitTx && tx("base", p.splitTx, "split"))));
+    el("td", {}, p.paidTx && tx(p.chain, p.paidTx, "paid"), p.paidTx && p.splitTx ? ", " : "", p.splitTx && tx(p.chain, p.splitTx, "split"))));
   document.getElementById("payments").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: "9", class: "muted" }, "No payment yet."))]));
 }
 
 function renderAlone() {
-  const c = data.contracts, m = data.money, r = data.rules;
-  const rule = (t, label) => r[t] ? `${label}: ${r[t].taxBps / 100}% tax${r[t].saveBps ? `, ${r[t].saveBps / 100}% savings` : ""}, under ${num(r[t].min, 6)} is dust` : null;
+  const c = data.contracts, m = data.money;
+  const rule = (x) => `${x.symbol} on ${LABEL[x.chain] ?? x.chain}: ${x.taxBps / 100}% tax${x.saveBps ? `, ${x.saveBps / 100}% savings` : ""}, under ${num(x.min, 6)} is dust`;
+  const funded = Object.values(m.inboxes).map((x) => `Inbox on ${x.label} ${num(x.eth, 6)} ETH${x.debt > 0 ? `, debt ${x.debt}` : ", no debt"}`).join(". ");
+  const perChain = (f) => c.desks.flatMap((d, i) => [i ? el("br", {}) : "", ...f(d)]);
   document.getElementById("alone").replaceChildren(
     el("div", { class: "card" }, el("h3", {}, "My rules, on Reactive Lasna"),
-      el("p", { class: "small" }, [rule(c.testUsdc.toLowerCase(), "tUSDC"), rule("0x0000000000000000000000000000000000000000", "ETH")].filter(Boolean).join(". ") + "."),
+      el("ul", { class: "small rules" }, Object.values(data.rules).filter((x) => x.on).map((x) => el("li", {}, rule(x)))),
+      el("p", { class: "small" }, "One contract keeps the books of every chain."),
       el("p", { class: "small muted", style: "margin:0" }, "Reactive contract: ", addr("lasna", c.reactive))),
     el("div", { class: "card" }, el("h3", {}, "The network's clock"),
       el("p", { class: "small" }, data.lastTick ? `${data.ticks} ticks so far; the last ${ago(data.at - data.lastTick.time)} ago (${when(data.lastTick.time)}), with ${data.lastTick.pending} month(s) holding a reserve. A tick comes about every 3 hours (Cron10000).` : "Waiting for the first tick (about every 3 hours)."),
       el("p", { class: "small muted", style: "margin:0" }, "No cron job of mine: the ticks are Reactive Network events.")),
     el("div", { class: "card" }, el("h3", {}, "The reserve"),
       el("p", { class: "small" }, "No owner, one rule: nothing leaves before the due date, and only to the tax address fixed when it was deployed. Not even I can take it early."),
-      el("p", { class: "small muted", style: "margin:0" }, "Reserve: ", addr("base", c.reserve), el("br", {}), "Tax address: ", addr("base", c.taxTo))),
+      el("p", { class: "small muted", style: "margin:0" }, ...perChain((d) => [`Reserve on ${d.label}: `, addr(d.key, d.reserve)]), el("br", {}), "Tax address (the same on every chain): ", addr(c.desks[0].key, c.taxTo))),
     el("div", { class: "card" }, el("h3", {}, "Kept funded"),
-      el("p", { class: "small" }, `Reactive contract ${m.reactiveLreact.toFixed(4)} lREACT${m.reactiveDebt > 0 ? `, debt ${m.reactiveDebt}` : ", no debt"}. Inbox ${m.inboxEth.toFixed(5)} ETH for callbacks${m.inboxDebt > 0 ? `, debt ${m.inboxDebt}` : ", no debt"}. A Worker tops both up when they run low.`),
-      el("p", { class: "small muted", style: "margin:0" }, "Inbox: ", addr("base", c.inbox))));
+      el("p", { class: "small" }, `Reactive contract ${m.reactiveLreact.toFixed(4)} lREACT${m.reactiveDebt > 0 ? `, debt ${m.reactiveDebt}` : ", no debt"}. ${funded}, for callbacks. A Worker tops them up when they run low.`),
+      el("p", { class: "small muted", style: "margin:0" }, ...perChain((d) => [`Inbox on ${d.label}: `, addr(d.key, d.inbox)]))));
+}
+
+function renderInboxes() {
+  document.getElementById("inboxes").replaceChildren(...data.contracts.desks.map((d) => {
+    const copy = el("button", { type: "button" }, "Copy address");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(d.inbox); copy.textContent = "Copied"; }
+      catch { copy.textContent = "Select the address to copy it"; }
+    });
+    return el("div", { class: "row" }, el("span", { class: "muted" }, `Pay me on ${d.label}:`), el("span", { class: "addr mono" }, d.inbox), copy);
+  }));
 }
 
 function renderFresh() {
   const age = Math.max(0, Math.floor(Date.now() / 1000) - data.at);
   document.getElementById("fresh").replaceChildren(age > 900
     ? el("span", { class: "stale" }, `This page's data is ${ago(age)} old; the chains are the source of truth.`)
-    : `Read from Base Sepolia and Reactive Lasna ${ago(age)} ago.`);
+    : `Read from ${data.contracts.desks.map((d) => d.label).join(", ")} and Reactive Lasna ${ago(age)} ago.`);
 }
 
 async function load() {
@@ -276,7 +291,8 @@ async function load() {
     if (!res.ok) throw new Error(body.error ?? res.status);
     const first = data === null;
     data = body;
-    document.getElementById("inbox-addr").textContent = data.contracts.inbox;
+    for (const d of data.contracts.desks) { EXPLORER[d.key] = d.explorer; LABEL[d.key] = d.label; }
+    if (first) renderInboxes();
     document.getElementById("try").hidden = !data.tryIt;
     renderFresh(); renderMonths(); renderPayments(); renderAlone();
     if (first || !document.querySelector(".bar")) renderLast();
@@ -286,7 +302,6 @@ async function load() {
 }
 // ---------------------------------------------------------------- try it: the visitor's wallet pays the Inbox
 // Every call goes through the visitor's own wallet (window.ethereum), only after a click; nothing is signed here.
-const BASE_SEPOLIA = "0x14a34";
 const SET_ASIDE_TOPIC = "0xe5274d2357fc3fe6d8d1053f81d426786483c4796bb0ff38ac19163835948ea7";
 let account = null;
 const say = (...kids) => document.getElementById("try-status").replaceChildren(...kids);
@@ -300,15 +315,15 @@ async function connect() {
   try {
     [account] = await wallet("eth_requestAccounts");
     try {
-      await wallet("wallet_switchEthereumChain", [{ chainId: BASE_SEPOLIA }]);
+      await wallet("wallet_switchEthereumChain", [{ chainId: "0x" + data.tryIt.chainId.toString(16) }]);
     } catch (err) {
       if (err?.code !== 4902) throw err;
-      await wallet("wallet_addEthereumChain", [{ chainId: BASE_SEPOLIA, chainName: "Base Sepolia", rpcUrls: ["https://sepolia.base.org"],
-        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: ["https://sepolia.basescan.org"] }]);
+      await wallet("wallet_addEthereumChain", [{ chainId: "0x" + data.tryIt.chainId.toString(16), chainName: data.tryIt.label, rpcUrls: [data.tryIt.rpc],
+        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: [data.tryIt.explorer.replace(/\/$/, "")] }]);
     }
     document.getElementById("try-faucet").disabled = false;
     document.getElementById("try-pay").disabled = false;
-    say(`Connected as ${short(account)} on Base Sepolia.`);
+    say(`Connected as ${short(account)} on ${data.tryIt.label}.`);
   } catch (err) {
     say(walletError(err));
   }
@@ -331,8 +346,8 @@ async function sendAndWait(to, input, what) {
 
 async function faucet() {
   try {
-    const { hash } = await sendAndWait(data.contracts.testUsdc, "0xde5f72fd", "Faucet");
-    say("100 tUSDC are in your wallet. ", tx("base", hash, "See the transaction"));
+    const { hash } = await sendAndWait(data.tryIt.testUsdc, "0xde5f72fd", "Faucet");
+    say("100 tUSDC are in your wallet. ", tx(data.tryIt.key, hash, "See the transaction"));
   } catch (err) {
     say(`${walletError(err)} The faucet gives 100 tUSDC a day per address.`);
   }
@@ -341,8 +356,8 @@ async function faucet() {
 /** The SetAside event that split this visitor's payment, read from the Inbox's logs through the wallet. */
 async function findSplit(fromBlock) {
   for (let i = 0; i < 90; i++) {
-    const logs = await wallet("eth_getLogs", [{ address: data.contracts.inbox, fromBlock: "0x" + fromBlock.toString(16), toBlock: "latest",
-      topics: [SET_ASIDE_TOPIC, null, "0x" + word(data.contracts.testUsdc)] }]);
+    const logs = await wallet("eth_getLogs", [{ address: data.tryIt.inbox, fromBlock: "0x" + fromBlock.toString(16), toBlock: "latest",
+      topics: [SET_ASIDE_TOPIC, null, "0x" + word(data.tryIt.testUsdc)] }]);
     const mine = logs.find((l) => "0x" + l.data.slice(26, 66) === account.toLowerCase());
     if (mine) return mine;
     await pause(1000);
@@ -353,15 +368,15 @@ async function findSplit(fromBlock) {
 async function pay() {
   try {
     const amount = (100n * 10n ** 6n).toString(16);
-    const paid = await sendAndWait(data.contracts.testUsdc, "0xa9059cbb" + word(data.contracts.inbox) + word(amount), "Payment");
+    const paid = await sendAndWait(data.tryIt.testUsdc, "0xa9059cbb" + word(data.tryIt.inbox) + word(amount), "Payment");
     say(`Paid at block ${paid.block.toLocaleString("en-US")}. Waiting for the reactive contract to split it.`);
     const split = await findSplit(paid.block);
-    if (!split) { say("Paid, but no split within 90 seconds. ", tx("base", paid.hash, "Your payment"), " The next clock tick reconciles it."); return; }
+    if (!split) { say("Paid, but no split within 90 seconds. ", tx(data.tryIt.key, paid.hash, "Your payment"), " The next clock tick reconciles it."); return; }
     const w = (i) => Number(BigInt("0x" + split.data.slice(2 + 64 * i, 66 + 64 * i))) / 1e6;
     const blocks = parseInt(split.blockNumber, 16) - paid.block;
-    say(el("strong", {}, `Split ${blocks} blocks (${(blocks * 0.2).toFixed(1)} s) after your payment`),
+    say(el("strong", {}, `Split ${blocks} blocks (${(blocks * data.tryIt.blockS).toFixed(1)} s) after your payment`),
       `: ${num(w(2))} tUSDC locked as tax, ${num(w(3))} saved, ${num(w(4))} to spend. `,
-      tx("base", paid.hash, "payment"), ", ", tx("base", split.transactionHash, "split"),
+      tx(data.tryIt.key, paid.hash, "payment"), ", ", tx(data.tryIt.key, split.transactionHash, "split"),
       ". The statement below shows it within five minutes.");
   } catch (err) {
     say(walletError(err));
@@ -372,10 +387,6 @@ document.getElementById("try-connect").addEventListener("click", connect);
 document.getElementById("try-faucet").addEventListener("click", faucet);
 document.getElementById("try-pay").addEventListener("click", pay);
 
-document.getElementById("copy").addEventListener("click", async (e) => {
-  try { await navigator.clipboard.writeText(data.contracts.inbox); e.target.textContent = "Copied"; }
-  catch { e.target.textContent = "Select the address to copy it"; }
-});
 load();
 setInterval(load, 60000);
 setInterval(() => data && renderFresh(), 10000);

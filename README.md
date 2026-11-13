@@ -5,15 +5,16 @@
 ### Taxes set aside the moment income lands: a Reactive Network automation I keep running for myself
 
 [![Track: Set It and Forget It](https://img.shields.io/badge/track-Set%20It%20and%20Forget%20It-12806f)](#why-this-needs-a-reactive-contract)
-[![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123)
-[![Destination: Base Sepolia](https://img.shields.io/badge/destination-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266)
+[![Reactive Omni: Lasna](https://img.shields.io/badge/Reactive%20Omni-Lasna-7b4dc4)](https://lasna.reactscan.net/address/0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c)
+[![Inbox: Base Sepolia](https://img.shields.io/badge/Inbox-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x31C6b8ba3663C08FA837169bC06220f17D6c947c)
+[![Inbox: Ethereum Sepolia](https://img.shields.io/badge/Inbox-Ethereum%20Sepolia-4a5fc1)](https://sepolia.etherscan.io/address/0xE1D13BfD8CCcd433d708F1982AE39935873FD627)
 [![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
-[![Foundry: 43 tests and 5 invariants](https://img.shields.io/badge/Foundry-43%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
+[![Foundry: 53 tests and 5 invariants](https://img.shields.io/badge/Foundry-53%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
 [![Mutants: 181 of 183 killed, 2 equivalent](https://img.shields.io/badge/mutants-181%2F183%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **[Live statement](https://setaside.andrifullstackdev.workers.dev/)** &nbsp;|&nbsp;
-[The first payment](#the-first-payment-end-to-end) &nbsp;|&nbsp;
+[The first payments](#the-first-payments-end-to-end) &nbsp;|&nbsp;
 [Why a reactive contract](#why-this-needs-a-reactive-contract) &nbsp;|&nbsp;
 [When lREACT runs out](#when-the-reactive-contract-runs-out-of-lreact) &nbsp;|&nbsp;
 [Check the books](#check-the-books-yourself)
@@ -23,19 +24,20 @@
 <br>
 
 <table>
-  <tr><td align="right"><b>~1&nbsp;s</b></td><td>from a payment landing in the Inbox to its split: 6 Base Sepolia blocks on the live deployment, 7 for the first 1,000 tUSDC</td></tr>
+  <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
+  <tr><td align="right"><b>1.6&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8 blocks, 5 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
-  <tr><td align="right"><b>4&nbsp;/&nbsp;4</b></td><td>checks of the books passing in <code>tools/check.py</code>, from public chain data only</td></tr>
+  <tr><td align="right"><b>4&nbsp;/&nbsp;4</b></td><td>checks of the books passing on both chains in <code>tools/check.py</code>, from public chain data only</td></tr>
 </table>
 
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/statement-dark.png">
-  <img src="docs/img/statement-light.png" width="760" alt="The live statement page: the try-it box (connect a wallet, take 100 test dollars, pay them to the Inbox), and the last payment, 40 tUSDC split 1.2 s after it landed: 27.50% locked as tax until 20 Dec, 20% to savings, 52.50% to spending, with the four transactions of the loop on Base Sepolia and Reactive Lasna.">
+  <img src="docs/img/statement-light.png" width="760" alt="The live statement page: an Inbox address to pay on Base Sepolia and one on Ethereum Sepolia, the try-it box (connect a wallet, take 100 test dollars, pay them to the Inbox), and the last payment, 10 tUSDC on Ethereum Sepolia: 27.50% locked as tax until 20 Dec, 20% to savings, 52.50% to spending, with the four transactions of the loop on Ethereum Sepolia and Reactive Lasna.">
 </picture>
-<br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: every split, the reserve per month, and the CSV for the accountant.</sub>
+<br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: an Inbox per chain, every split, the reserve per month, and the CSV for the accountant.</sub>
 </p>
 
 ## The problem
@@ -44,8 +46,9 @@ I am a freelance developer in Brazil, and more and more of my income arrives in 
 stablecoins or network tokens, on whatever chain the organizer pays from. Part of every payment belongs to the tax
 office (monthly *carnê-leão*), and the classic mistake is to spend it before it is due.
 
-**SetAside makes that mistake impossible.** I give organizers my **Inbox** address, and every payment is split the
-moment it lands, by a reactive contract on Reactive Network, with no server and no button:
+**SetAside makes that mistake impossible.** I give organizers my **Inbox** address on their chain (one on Base
+Sepolia, one on Ethereum Sepolia), and every payment is split the moment it lands, by one reactive contract on
+Reactive Network, with no server and no button:
 
 - **27.5% tax**, locked in a **Reserve** until the tax is due. The Reserve has no owner and one rule: nothing leaves
   before the 20th of the next month, and then only to my tax address. Not even I can take it early.
@@ -60,41 +63,62 @@ statement in reais at the Central Bank's PTAX rate, with a CSV per month.
 sequenceDiagram
     autonumber
     participant P as Payer<br/>(hackathon, client)
-    participant I as Base Sepolia<br/>Inbox · Reserve
+    participant I as Base Sepolia, Ethereum Sepolia<br/>Inbox · Reserve on each
     participant R as Reactive Lasna<br/>SetAsideReactive
     participant C as Reactive clock<br/>(Cron10000)
     P->>I: pays tUSDC or ETH to the Inbox  (Transfer / ReceivedEth)
-    I-->>R: react(): the token's rule, dust ignored
-    R->>I: callback Inbox.split(...)  tax to the Reserve, savings, spending  (SetAside)
+    I-->>R: react(): that chain's rule for the token, dust ignored
+    R->>I: callback to the same chain: Inbox.split(...)  tax to the Reserve, savings, spending  (SetAside)
     I-->>R: react(SetAside): the month now holds a reserve
-    C-->>R: every tick: reconcile anything the contract missed
-    C-->>R: tick on the 1st: closeMonth(last month)  (StatementLine, MonthClosed)
-    C-->>R: tick after the 20th: release(month)  (Released to the tax address)
+    C-->>R: every tick, on every chain: reconcile anything the contract missed
+    C-->>R: tick on the 1st, on every chain: closeMonth(last month)  (StatementLine, MonthClosed)
+    C-->>R: tick after the 20th, on every chain: release(month)  (Released to the tax address)
 ```
 
-## The first payment, end to end
+## The first payments, end to end
 
-40 tUSDC paid to the Inbox on 2026-11-12, with the rule 27.5% tax and 20% savings:
+40 tUSDC paid to each Inbox on 2026-11-13, with the rule 27.5% tax and 20% savings on both chains. One reactive
+contract on Lasna split both, each with a callback to its own chain:
 
 | Chain | Block | Step | Transaction |
 |:--|--:|:--|:--|
-| Base Sepolia | 57985896 | payment lands in the Inbox | [`0x1fba4c40…`](https://sepolia.basescan.org/tx/0x1fba4c408f2aab691a06fbda08b248ee936bfce0b57936a6d44a773c8f382492) |
-| Reactive Lasna | 8194797 | reactive contract applies the rule: split requested | [`0xfcde6825…`](https://lasna.reactscan.net/tx/0xfcde6825b00f60b437e6d42f327c819a6ce20d14ce2a1c21da00ef6091be23e3) |
-| Base Sepolia | 57985902 | Inbox splits, **6 blocks (1.2 s) after the payment**: 11 locked, 8 saved, 21 to spend | [`0xac00b6c0…`](https://sepolia.basescan.org/tx/0xac00b6c053cfa57902150be6a873ee65c64092ba84e0ec7840b602c3f7f9f028) |
-| Reactive Lasna | 8194798 | reactive contract records that November holds a reserve | [`0x6638cbca…`](https://lasna.reactscan.net/tx/0x6638cbca53d521ade2ff1d24fd32295dad7adbeafb21530c923430075a26a3a7) |
+| Base Sepolia | 58352438 | payment lands in the Inbox | [`0xe593c99e…`](https://sepolia.basescan.org/tx/0xe593c99e5789d0eebb2b2a209fb00933c19d7337af5eec4d91c232fb188defeb) |
+| Reactive Lasna | 8263662 | reactive contract applies Base Sepolia's rule: split requested | [`0xc7b9b468…`](https://lasna.reactscan.net/tx/0xc7b9b4686b8ac08ba1e2dea755fdc2694a43bea15d710012abe1586561e47634) |
+| Base Sepolia | 58352453 | Inbox splits, 15 blocks (3 s) after the payment: 11 locked, 8 saved, 21 to spend | [`0x51d6d2da…`](https://sepolia.basescan.org/tx/0x51d6d2da8c68b301d222f788dd7bbf754edee7a635bebabc6fe0ba4f5e26b502) |
+| Reactive Lasna | 8263663 | reactive contract records that November holds a reserve on Base Sepolia | [`0x09f28ec1…`](https://lasna.reactscan.net/tx/0x09f28ec1c675c91d2987e802ab78431072f2ce9a55ba3cbb6190597275f1eaff) |
+| Ethereum Sepolia | 12127572 | payment lands in the Inbox | [`0xe559b6b4…`](https://sepolia.etherscan.io/tx/0xe559b6b44303f7dad5dfc3c2a043518fa066ac101bfe335c8def3fc713b2f4ea) |
+| Reactive Lasna | 8263684 | reactive contract applies Ethereum Sepolia's rule: split requested, the same second | [`0x22cca173…`](https://lasna.reactscan.net/tx/0x22cca173a74de94b07d76167df8eecf968efbd26dd9ef06763a717acda846a8d) |
+| Ethereum Sepolia | 12127573 | Inbox splits **in the next block** (12 s): 11 locked, 8 saved, 21 to spend | [`0xa4ff93a9…`](https://sepolia.etherscan.io/tx/0xa4ff93a9b54ec6c8b12aeb11a974d856dafa468233ff6e7cc5d132ff2d4a94c4) |
+| Reactive Lasna | 8263696 | reactive contract records that November holds a reserve on Ethereum Sepolia | [`0x4a17ff89…`](https://lasna.reactscan.net/tx/0x4a17ff895a83c7f190576cf11c80e01d00ad20f5d53c2fc6ae9a88a50105bcf6) |
 
-The first deployment ([`deployments/base_sepolia-v1.json`](deployments/base_sepolia-v1.json)) did the same with
-1000 tUSDC (split 7 blocks, 1.4 s, after the payment) and with ETH: 0.0015 ETH left 0.0004125 ETH (27.5%) locked in
-its Reserve about a second later.
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/payments-dark.png">
+  <img src="docs/img/payments-light.png" width="760" alt="The statement's table of every payment: ten payments alternating between Ethereum Sepolia and Base Sepolia, each with its amount, tax locked, savings, spending, value in reais at the PTAX rate, and how long the split took: 1.0 to 3.0 s on Base Sepolia, 12 s (one block) on Ethereum Sepolia, once 24 s.">
+</picture>
+</p>
+
+Four more payments of 10 tUSDC on each chain followed, one at a time: on Base Sepolia the splits took 9, 8, 8 and 5
+blocks (a median of 8 blocks, 1.6 s, over all five), on Ethereum Sepolia 1, 1, 1 and 2 blocks. All ten are on the
+[live statement](https://setaside.andrifullstackdev.workers.dev/), with their transactions.
+
+Earlier one-chain deployments did the same on Base Sepolia: v2 split 40 tUSDC 6 blocks (1.2 s) after it landed, v1
+split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a second after it landed.
 
 ## Why this needs a reactive contract
 
 - **It reacts to money arriving, wherever it comes from.** The reactive contract subscribes to ERC-20 `Transfer`
-  events *into the Inbox* (one topic-filtered subscription per token I have a rule for) and to the Inbox's
-  `ReceivedEth`. Payers do nothing special: an ordinary transfer is the trigger.
+  events *into each Inbox* (one topic-filtered subscription per chain and token I have a rule for) and to each
+  Inbox's `ReceivedEth`. Payers do nothing special: an ordinary transfer is the trigger.
+- **One contract, every chain it is paid on.** It keeps a desk per chain (the Inbox, its months, its pending
+  reserves, its rules) and sends every callback back to the chain that asked for it; each clock tick closes,
+  releases and reconciles every chain. Nothing crosses chains but the decisions: Base Sepolia's money is split on
+  Base Sepolia, Ethereum Sepolia's on Ethereum Sepolia, and each chain's statement stands alone. Chains price gas
+  differently, so each desk has its own callback gas limit: a month's first split used 1.28M gas on Ethereum
+  Sepolia, which prices new storage at about 117k gas a slot, against about 200k on Base Sepolia.
 - **It keeps time without a cron job of mine.** It subscribes to Reactive Network's own clock (`Cron10000` from the
-  system contract, about every 3 hours) and does the monthly work on the first tick after each date. The Reserve
-  checks the date again with Base Sepolia's own clock, so a wrong clock can never release money early.
+  system contract, about every 3 hours) and does the monthly work on the first tick after each date. Each Reserve
+  checks the date again with its own chain's clock, so a wrong clock can never release money early.
 - **It holds the rules; the Inbox holds nothing back.** Rules live on Reactive Lasna (`setRule`), dust is ignored
   before any callback is paid for, and every split, statement and release comes back as an event the reactive
   contract confirms, so a lost callback is retried on the next tick instead of forgotten.
@@ -133,38 +157,46 @@ stays in the Inbox for the owner to move.
 
 ## Tested like it matters
 
-- **43 Foundry tests** drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
+- **53 Foundry tests** drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
   releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
-  `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years.
-- **5 invariants hold under 2,560 random actions per run** ([`test/Invariants.t.sol`](test/Invariants.t.sol)):
-  the fuzzer pays (seen, missed during a pause, or dust), moves the clock hours to days at a time, and asks the
-  Reserve to release any month, due or not. After every action, every dollar is in one of five places, the books
-  match the money, the Reserve holds exactly the unreleased tax, no month's tax reaches the tax address before its
-  due date, and two ticks after the last payment only dust is left in the Inbox. Two bugs planted on purpose (a
-  Reserve without its date check, a reconcile that never splits) each break one of them.
-- **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it matches subscriptions with their
-  topic filters and wildcards, delivers clock ticks, and runs callbacks through the proxy until the loop settles.
+  `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years. Ten of them
+  ([`test/TwoChains.t.sol`](test/TwoChains.t.sol)) run two Inboxes with different rules: each chain splits by its
+  own rule, the clock closes and releases both, a payment missed on one chain is reconciled there, a transfer to one
+  chain's Inbox reported from another chain is refused, and each chain gets callbacks with its own gas limit.
+- **5 invariants hold on both chains under 2,560 random actions per run**
+  ([`test/Invariants.t.sol`](test/Invariants.t.sol)): the fuzzer pays on either chain (seen, missed during a pause,
+  or dust), moves the clock hours to days at a time, and asks either Reserve to release any month, due or not.
+  After every action, on each chain, every dollar is in one of five places, the books match the money, the Reserve
+  holds exactly the unreleased tax, no month's tax reaches the tax address before its due date, and two ticks after
+  that chain's last payment only dust is left in its Inbox.
+- **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it places contracts on chains,
+  matches subscriptions with their topic filters and wildcards, delivers clock ticks, runs callbacks through each
+  chain's proxy until the loop settles, and refuses a callback addressed to a contract on another chain.
 - **Mutation testing: 181 of 183 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
   in the five contracts and checks that a test fails. The first run killed 131 and named 52 survivors, each of which
   has a test now. The two left are equivalent: they swap `<` for `<=` where both sides give the same value.
 
 ## Check the books yourself
 
-`python3 tools/check.py` reads the Inbox's, the Reserve's and the test dollar's events from a public RPC and checks,
-without trusting the statement page:
+`python3 tools/check.py` reads each chain's Inbox, Reserve and test dollar events from public RPCs and checks, chain
+by chain, without trusting the statement page (an excerpt):
 
 ```
+== Base Sepolia ==
 1. Splits add up and their money moved
-ok    split 0x5a43dc08… tUSDC: 1000000000 = 275000000 tax + 200000000 saved + 525000000 spent, moved as booked
-ok    split 0x12347f70… ETH: 1500000000000000 = 412500000000000 tax + 0 saved + 1087500000000000 spent, moved as booked
+ok    split 0x51d6d2da… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
 2. The Reserve holds what was held minus what was released
-ok    tUSDC: held - released = 275000000, Reserve balance 275000000
-ok    ETH: held - released = 412500000000000, Reserve balance 412500000000000
-3. Releases came on or after the due date and paid only the tax address
-      no release yet (the first is due on the 20th of the month after the first split)
+ok    tUSDC: held - released = 11000000, Reserve balance 11000000
 4. Every payment into the Inbox was split, refused and reported, or covered later
-ok    tUSDC payment 0xe1dfbc10… at 2026-11-12 06:26 UTC: split
-ok    ETH payment 0x2ecc7823… at 2026-11-12 06:35 UTC: split
+ok    tUSDC payment 0xe593c99e… at 2026-11-13 17:52 UTC: split
+
+== Ethereum Sepolia ==
+1. Splits add up and their money moved
+ok    split 0xa4ff93a9… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
+2. The Reserve holds what was held minus what was released
+ok    tUSDC: held - released = 11000000, Reserve balance 11000000
+4. Every payment into the Inbox was split, refused and reported, or covered later
+ok    tUSDC payment 0xe559b6b4… at 2026-11-13 17:53 UTC: split
 
 all checks passed
 ```
@@ -173,60 +205,68 @@ Standard library only, no key (it carries its own Keccak-256, checked against Fo
 
 ## Try it
 
-The test dollar has a faucet: call `faucet()` on `TestUSDC` (100 tUSDC a day per address), send 10 tUSDC or more
-to the Inbox, and the split lands about a second later; the statement page shows it within five minutes.
+The test dollar has a faucet on both chains: call `faucet()` on `TestUSDC` (100 tUSDC a day per address), send 10
+tUSDC or more to that chain's Inbox, and the split lands seconds later (usually in the next block on Ethereum Sepolia); the
+statement page shows it within five minutes. On Base Sepolia the page itself walks you through it with your wallet.
 
 ## What it costs
 
 Each payment is one reactive transaction to decide, one callback to split, and one reactive transaction to confirm;
-each clock tick is one reactive transaction (about 8 a day) and one reconcile callback. Measured on Lasna: a tick
-costs 0.0153 lREACT and a payment about 0.029 lREACT, so the clock alone needs about 0.12 lREACT a day. A first split of the month
-uses under 400k gas (a test keeps it there). Lessons from the first deployment
-([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the
-callback's gas limit for itself (of 500k, the split received about 318k and ran out after its transfers), so the
-limit is 900k; fees follow the gas used, not the limit.
+each clock tick is one reactive transaction (about 8 a day) and one reconcile callback per chain. Measured on Lasna:
+a payment costs about 0.028 lREACT, and a one-chain tick cost 0.0153 lREACT. Callbacks are paid in each chain's ETH
+by its Inbox: about 6e-7 ETH on Base Sepolia, and next to nothing on Ethereum Sepolia, where the Reactive relayer
+pays about 20 wei of gas. Two lessons set the callback gas limits. From the first deployment
+([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the limit
+for itself (of 500k, the split received about 318k and ran out after its transfers), so Base Sepolia gets 900k. From
+Ethereum Sepolia: new storage costs about 117k gas a slot there, a month's first split used 1.28M, so it gets 3M.
+Fees follow the gas used, not the limit.
 
 ## The statement
 
 [`services/worker`](services/worker) is a Cloudflare Worker that is **not in the loop**. Every 5 minutes it indexes
-the events of both chains into a journal (a Durable Object), follows each payment from its transfer to its split, and
+the events of every chain into a journal (a Durable Object), follows each payment from its transfer to its split, and
 prices it in reais: the token's dollar price at the time, times the Central Bank's PTAX dollar buy rate for the last
 business day of the first half of the previous month (the rule for income received in foreign currency). It shows
-the reserve's lock and due date per month and serves a CSV per month. It also tops up the reactive contract and the
-Inbox when they run low. The rates are for my accountant; SetAside does not compute tax.
+the reserve's lock and due date per month and chain, and serves a CSV per month with a chain column. It also tops up
+the reactive contract and each Inbox when they run low. The rates are for my accountant; SetAside does not compute
+tax.
 
 ## Live on testnet
 
 | Contract | Chain | Address |
 |:--|:--|:--|
-| `SetAsideReactive` | Reactive Lasna | [`0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123`](https://lasna.reactscan.net/address/0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123) |
-| `Inbox` (pay here) | Base Sepolia | [`0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266`](https://sepolia.basescan.org/address/0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266) |
-| `Reserve` | Base Sepolia | [`0x098B80c1ceA73ab5CbA485134D111B82bAb70E45`](https://sepolia.basescan.org/address/0x098B80c1ceA73ab5CbA485134D111B82bAb70E45) |
+| `SetAsideReactive` | Reactive Lasna | [`0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c`](https://lasna.reactscan.net/address/0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c) |
+| `Inbox` (pay here) | Base Sepolia | [`0x31C6b8ba3663C08FA837169bC06220f17D6c947c`](https://sepolia.basescan.org/address/0x31C6b8ba3663C08FA837169bC06220f17D6c947c) |
+| `Reserve` | Base Sepolia | [`0xAE92D6535d9a3d4101dB11423d023bFDb20a4e32`](https://sepolia.basescan.org/address/0xAE92D6535d9a3d4101dB11423d023bFDb20a4e32) |
 | `TestUSDC` (test dollar, `faucet()`) | Base Sepolia | [`0x61b133c21BBB8066184191ed9785e6C2459Ffe49`](https://sepolia.basescan.org/address/0x61b133c21BBB8066184191ed9785e6C2459Ffe49) |
+| `Inbox` (pay here) | Ethereum Sepolia | [`0xE1D13BfD8CCcd433d708F1982AE39935873FD627`](https://sepolia.etherscan.io/address/0xE1D13BfD8CCcd433d708F1982AE39935873FD627) |
+| `Reserve` | Ethereum Sepolia | [`0x3637E13f700C9D16cca7b363363C2589Ed674fc7`](https://sepolia.etherscan.io/address/0x3637E13f700C9D16cca7b363363C2589Ed674fc7) |
+| `TestUSDC` (test dollar, `faucet()`) | Ethereum Sepolia | [`0x03D4086548837E73B331C4DAeFbE4a3F9D04F53A`](https://sepolia.etherscan.io/address/0x03D4086548837E73B331C4DAeFbE4a3F9D04F53A) |
 
-Earlier deployments, kept for their history: [v1](deployments/base_sepolia-v1.json) (the first payments and the pause,
-before `reconcile`) and [v0](deployments/base_sepolia-v0.json) (the callback gas lesson below).
+All of it in [`deployments/v3.json`](deployments/v3.json). Earlier one-chain deployments, kept for their history:
+[v2](deployments/base_sepolia-v2.json) (`reconcile` and the faucet), [v1](deployments/base_sepolia-v1.json) (the first
+payments and the pause) and [v0](deployments/base_sepolia-v0.json) (the callback gas lesson above).
 
 ## Reproduce
 
 ```bash
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
-forge test                                     # 43 tests: the split, the clock, the lock, the guards, a pause
-python3 tools/check.py                         # the books, from public chain data
-(cd services/worker && npm ci && npm test)     # the statement: the first live payment, a later-tick split
-script/deploy.sh                               # your own: needs a testnet key file (never printed)
+forge test                                     # 53 tests and 5 invariants, on one chain and on two
+python3 tools/check.py                         # the books on both chains, from public chain data
+(cd services/worker && npm ci && npm test)     # the statement: the first live payments on both chains
+script/deploy.sh                               # your own, on both chains: needs a testnet key file (never printed)
 ```
 
 ## Repository map
 
 | Path | What it is |
 |:--|:--|
-| `src/SetAsideReactive.sol` | the reactive contract on Lasna: rules, splits, the clock, reconcile |
+| `src/SetAsideReactive.sol` | the reactive contract on Lasna: a desk per chain, rules, splits, the clock, reconcile |
 | `src/Inbox.sol` | where income is paid; executes splits, reconciles, statements and releases |
 | `src/Reserve.sol` | the tax reserve: no owner, locked until due, pays only the tax address |
 | `src/Calendar.sol` | months and due dates in UTC |
 | `src/TestUSDC.sol` | the test dollar used on testnet, with a daily faucet |
-| `test/` | Foundry tests, the invariants and the loop simulator |
+| `test/` | Foundry tests (one chain and two), the invariants and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
 | `tools/check.py`, `tools/mutate.py` | the books from public chain data; mutation testing |
 | `deployments/` | public addresses |

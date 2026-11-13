@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check SetAside's books from public chain data, without trusting the statement page.
 
-Reads the Inbox's, the Reserve's and the test dollar's events on Base Sepolia from a public RPC and checks:
+Reads the Inbox's, the Reserve's and the test dollar's events on every chain of the deployment (Base Sepolia,
+Ethereum Sepolia) from public RPCs and checks, chain by chain:
 
   1. every split adds up (tax + saved + spent = amount) and its tokens really moved: the tax into the Reserve
      (its Held event), the savings and the spending out of the Inbox (ERC-20 Transfer logs in the same transaction);
@@ -11,7 +12,7 @@ Reads the Inbox's, the Reserve's and the test dollar's events on Base Sepolia fr
   4. every payment into the Inbox was split (matched by the id the reactive contract computes), skipped and
      reported, or covered by a later-tick split; a payment younger than one clock tick may still be on its way.
 
-Standard library only, no key.  python3 tools/check.py [--deployment base_sepolia]
+Standard library only, no key.  python3 tools/check.py [--deployment v3]  (or base_sepolia-v2, a one-chain one)
 Exit code 1 if any check fails.
 """
 import argparse
@@ -22,7 +23,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RPC = "https://base-sepolia-rpc.publicnode.com"  # sepolia.base.org caps getLogs at 200 blocks
+RPCS = {
+    "base_sepolia": "https://base-sepolia-rpc.publicnode.com",  # sepolia.base.org caps getLogs at 200 blocks
+    "sepolia": "https://ethereum-sepolia-rpc.publicnode.com",
+}
+LABELS = {"base_sepolia": "Base Sepolia", "sepolia": "Ethereum Sepolia"}
+RPC = RPCS["base_sepolia"]  # the chain being checked; main() sets it
 SPAN = 25_000
 TICK_S = 10_000 * 1.0  # Cron10000: 10,000 Lasna blocks of about a second
 TOPIC = {
@@ -137,20 +143,34 @@ def income_id(chain_id: int, tx: str, log_index: int) -> str:
 # ---------------------------------------------------------------- checks
 
 def main() -> int:
+    global RPC
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--deployment", default="base_sepolia")
+    ap.add_argument("--deployment", default="v3")
     args = ap.parse_args()
     dep = json.loads((ROOT / f"deployments/{args.deployment}.json").read_text())
-    inbox, reserve, usdc = dep["inbox"].lower(), dep["reserve"].lower(), dep["test_usdc"].lower()
-    tax_to, savings_to, spend_to = dep["tax_to"].lower(), dep["savings_to"].lower(), dep["spend_to"].lower()
-    start, chain_id = int(dep["from_block"]), int(dep["chain_id"])
-    pad = lambda a: "0x" + a[2:].rjust(64, "0")
+    chains = dep["chains"] if "chains" in dep else {dep["chain"]: dep}  # v3 has a desk per chain; older ones one chain
     failures: list[str] = []
 
     def check(ok: bool, text: str) -> None:
         print(("ok    " if ok else "FAIL  ") + text)
         if not ok:
             failures.append(text)
+
+    for name, c in chains.items():
+        RPC = RPCS[name]
+        _times.clear()
+        print(f"== {LABELS[name]} ==")
+        check_chain(c, dep, check)
+        print()
+    print(f"{len(failures)} check(s) failed" if failures else "all checks passed")
+    return 1 if failures else 0
+
+
+def check_chain(c: dict, dep: dict, check) -> None:
+    inbox, reserve, usdc = c["inbox"].lower(), c["reserve"].lower(), c["test_usdc"].lower()
+    tax_to, savings_to, spend_to = dep["tax_to"].lower(), dep["savings_to"].lower(), dep["spend_to"].lower()
+    start, chain_id = int(c["from_block"]), int(c["chain_id"])
+    pad = lambda a: "0x" + a[2:].rjust(64, "0")
 
     inbox_logs = logs(inbox, [[TOPIC["SetAside"], TOPIC["SplitSkipped"], TOPIC["ReceivedEth"]]], start)
     reserve_logs = logs(reserve, [[TOPIC["Held"], TOPIC["Released"]]], start)
@@ -210,9 +230,6 @@ def main() -> int:
             else "covered by a later-tick split" if any(t >= when for t in later) \
             else "on its way (younger than a tick)" if now - when < TICK_S else None
         check(state is not None, f"{symbol} payment {lg['transactionHash'][:10]}… at {datetime.fromtimestamp(when, timezone.utc):%Y-%m-%d %H:%M} UTC: {state or 'NOT SPLIT'}")
-
-    print(f"\n{len(failures)} check(s) failed" if failures else "\nall checks passed")
-    return 1 if failures else 0
 
 
 if __name__ == "__main__":

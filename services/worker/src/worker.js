@@ -1,13 +1,12 @@
 // Cloudflare Worker for SetAside. It is not in the loop: payments are split, statements closed and reserves released by
 // the reactive contract on Reactive Lasna, from events and the network's own clock. Every 5 minutes this Worker:
-//   - indexes the loop's events on both chains into a journal (a Durable Object);
+//   - indexes the loop's events on every chain with an Inbox and on Lasna into a journal (a Durable Object);
 //   - prices each payment in reais for the accountant (dollar price at the time, the Central Bank's PTAX);
-//   - keeps the two paying contracts funded (the reactive contract in lREACT, the Inbox in ETH) every 30 minutes.
+//   - keeps the paying contracts funded (the reactive contract in lREACT, each Inbox in its chain's ETH) every 30 minutes.
 // GET / is the statement page, GET /api/statement its data, GET /statement/<yyyymm>.csv a month for the accountant.
 import { DurableObject } from "cloudflare:workers";
 import { createPublicClient, createWalletClient, defineChain, http, parseAbi, parseEther, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
 import { buildStatement, decodeRow, previousMonth, statementCsv } from "./statement.js";
 import PAGE from "./page.html";
 
@@ -16,11 +15,9 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 const ETH = "0x0000000000000000000000000000000000000000";
 const SYSTEM = "0x8888888888888888888888888888888888888888";
 const LOG_SPAN = 25_000; // blocks per eth_getLogs call: Lasna refuses spans over 30k
-const SAFE_LAG = { base: 10, lasna: 3 };
-const FUNDING = {
-  reactive: { low: parseEther("0.05"), amount: parseEther("0.1"), reserve: parseEther("0.05") }, // lREACT
-  inbox: { low: parseEther("0.0005"), amount: parseEther("0.001"), reserve: parseEther("0.0005") }, // ETH
-};
+const LASNA_SAFE_LAG = 3;
+// lREACT: a payment costs about 0.028 (two reactions), so 0.15 covers a burst of visitors between two checks
+const REACTIVE_FUNDING = { low: parseEther("0.15"), amount: parseEther("0.3"), reserve: parseEther("0.1") };
 const ABI = parseAbi(["function debt(address) view returns (uint256)", "function coverDebt()"]);
 
 const lasna = defineChain({
@@ -61,16 +58,28 @@ export class Journal extends DurableObject {
 
 // one journal per deployment: a redeploy names a fresh one (JOURNAL_NAME), so old cursors and rows never mix in
 const journalOf = (env) => env.JOURNAL.get(env.JOURNAL.idFromName(env.JOURNAL_NAME ?? "statement"));
-const tokensOf = (env) => JSON.parse(env.TOKENS);
 
-function clients(env) {
-  const base = createPublicClient({ chain: baseSepolia, transport: http(env.BASE_RPC) });
-  const baseLogs = createPublicClient({ chain: baseSepolia, transport: http(env.BASE_LOGS_RPC) }); // getLogs over 200 blocks
+/**
+ * The chains with an Inbox, from DESKS in wrangler.toml: { key, chainId, label, rpc, logsRpc, explorer, blockS,
+ * safeLag, inbox, reserve, proxy, testUsdc, fromBlock, tokens, funding: { low, amount, reserve } in ETH,
+ * gasPriceWei (optional: a fixed legacy gas price, for chains whose suggested tip dwarfs the base fee), tryIt }.
+ */
+const desksOf = (env) => JSON.parse(env.DESKS).map((d) => ({ ...d, tokens: Object.fromEntries(Object.entries(d.tokens).map(([t, v]) => [t.toLowerCase(), v])) }));
+
+function clients(env, desks) {
   const reactive = createPublicClient({ chain: lasna, transport: http(env.LASNA_RPC) });
   const account = env.OWNER_KEY ? privateKeyToAccount(env.OWNER_KEY) : null;
-  const baseWallet = account && createWalletClient({ account, chain: baseSepolia, transport: http(env.BASE_RPC) });
   const lasnaWallet = account && createWalletClient({ account, chain: lasna, transport: http(env.LASNA_RPC) });
-  return { base, baseLogs, reactive, baseWallet, lasnaWallet };
+  const on = {};
+  for (const d of desks) {
+    const chain = defineChain({ id: d.chainId, name: d.label, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [d.rpc] } } });
+    on[d.key] = {
+      client: createPublicClient({ chain, transport: http(d.rpc) }),
+      logs: createPublicClient({ chain, transport: http(d.logsRpc ?? d.rpc) }), // sepolia.base.org caps getLogs at 200 blocks
+      wallet: account && createWalletClient({ account, chain, transport: http(d.rpc) }),
+    };
+  }
+  return { reactive, lasnaWallet, on };
 }
 
 async function getJson(url) {
@@ -79,18 +88,21 @@ async function getJson(url) {
   return res.json();
 }
 
-/** Reads new logs of each stream from its cursor: the Inbox and Reserve, payments into the Inbox, the reactive contract. */
-async function index(env, c, journal) {
-  const inboxTopic = `0x${env.INBOX.slice(2).toLowerCase().padStart(64, "0")}`;
-  const tokens = Object.keys(tokensOf(env)).filter((t) => t !== ETH);
-  const streams = [
-    { stream: "base", chain: "base", client: c.baseLogs, filter: { address: [env.INBOX, env.RESERVE] }, from: env.FROM_BLOCK },
-    { stream: "payments", chain: "base", client: c.baseLogs, filter: { address: tokens, topics: [TRANSFER, null, inboxTopic] }, from: env.FROM_BLOCK },
-    { stream: "lasna", chain: "lasna", client: c.reactive, filter: { address: [env.REACTIVE] }, from: env.LASNA_FROM_BLOCK },
-  ];
-  for (const { stream, chain, client, filter, from } of streams) {
+/** Reads new logs of each stream from its cursor: per chain the Inbox and Reserve and payments into the Inbox; Lasna. */
+async function index(env, desks, c, journal) {
+  const streams = [];
+  for (const d of desks) {
+    const inboxTopic = `0x${d.inbox.slice(2).toLowerCase().padStart(64, "0")}`;
+    const tokens = Object.keys(d.tokens).filter((t) => t !== ETH);
+    streams.push(
+      { stream: d.key, chain: d.key, client: c.on[d.key].logs, lag: d.safeLag, filter: { address: [d.inbox, d.reserve] }, from: d.fromBlock },
+      { stream: `${d.key}:payments`, chain: d.key, client: c.on[d.key].logs, lag: d.safeLag, filter: { address: tokens, topics: [TRANSFER, null, inboxTopic] }, from: d.fromBlock },
+    );
+  }
+  streams.push({ stream: "lasna", chain: "lasna", client: c.reactive, lag: LASNA_SAFE_LAG, filter: { address: [env.REACTIVE] }, from: env.LASNA_FROM_BLOCK });
+  for (const { stream, chain, client, lag, filter, from } of streams) {
     const cursor = Number((await journal.get(`cursor:${stream}`)) ?? Number(from) - 1);
-    const head = Number(await client.getBlockNumber()) - SAFE_LAG[chain];
+    const head = Number(await client.getBlockNumber()) - lag;
     if (head <= cursor) continue;
     const to = Math.min(head, cursor + LOG_SPAN);
     const logs = await client.request({ method: "eth_getLogs", params: [{ ...filter, fromBlock: toHex(cursor + 1), toBlock: toHex(to) }] });
@@ -132,9 +144,9 @@ async function usdAt(spec, time) {
 }
 
 /** Fills the rates the statement needs and does not have yet (a failed lookup is retried on the next run). */
-async function prices(env, journal, rows) {
-  const tokens = tokensOf(env);
-  const draft = buildStatement(rows, { tokens, now: Math.floor(Date.now() / 1000) });
+async function prices(desks, journal, rows) {
+  const deskOf = Object.fromEntries(desks.map((d) => [d.key, d]));
+  const draft = buildStatement(rows, { desks, now: Math.floor(Date.now() / 1000) });
   const kv = await journal.withPrefix("rate:");
   for (const p of draft.incomes) {
     if (!kv[`rate:ptax:${p.month}`]) {
@@ -143,7 +155,7 @@ async function prices(env, journal, rows) {
         await journal.put(`rate:ptax:${p.month}`, kv[`rate:ptax:${p.month}`]);
       } catch (err) { console.warn(`PTAX ${p.month}: ${err.message}`); }
     }
-    const spec = tokens[p.token];
+    const spec = deskOf[p.chain]?.tokens[p.token];
     if (spec && !kv[`rate:usd:${p.id}`]) {
       try {
         kv[`rate:usd:${p.id}`] = String(await usdAt(spec, p.receivedAt ?? p.splitAt));
@@ -159,64 +171,88 @@ async function prices(env, journal, rows) {
   return { ptax, ptaxDates, usd };
 }
 
-async function money(env, c) {
-  const owner = c.baseWallet?.account.address ?? env.OWNER;
-  const [reactive, reactiveDebt, lasnaWallet, inbox, inboxDebt, baseWallet] = await Promise.all([
+async function money(env, desks, c) {
+  const owner = c.lasnaWallet?.account.address ?? env.OWNER;
+  const [reactive, reactiveDebt, lasnaWallet] = await Promise.all([
     c.reactive.getBalance({ address: env.REACTIVE }),
     c.reactive.readContract({ address: SYSTEM, abi: ABI, functionName: "debt", args: [env.REACTIVE] }),
     c.reactive.getBalance({ address: owner }),
-    c.base.getBalance({ address: env.INBOX }),
-    c.base.readContract({ address: env.PROXY, abi: ABI, functionName: "debt", args: [env.INBOX] }),
-    c.base.getBalance({ address: owner }),
   ]);
-  return { reactive, reactiveDebt, lasnaWallet, inbox, inboxDebt, baseWallet };
+  const inboxes = {};
+  await Promise.all(desks.map(async (d) => {
+    const { client } = c.on[d.key];
+    const [inbox, debt, wallet] = await Promise.all([
+      client.getBalance({ address: d.inbox }),
+      client.readContract({ address: d.proxy, abi: ABI, functionName: "debt", args: [d.inbox] }),
+      client.getBalance({ address: owner }),
+    ]);
+    inboxes[d.key] = { inbox, debt, wallet };
+  }));
+  return { reactive, reactiveDebt, lasnaWallet, inboxes };
 }
 
 const topUp = (balance, low, amount, wallet, reserve) => (balance < low && wallet >= amount + reserve ? amount : 0n);
 
-async function keepFunded(env, c, f) {
+async function keepFunded(env, desks, c, f) {
   const plans = [
     // Lasna refuses EIP-1559 transactions with a zero tip ("Missing or invalid parameters"): send legacy ones there
     { name: "reactive", client: c.reactive, signer: c.lasnaWallet, to: env.REACTIVE, debt: f.reactiveDebt, tx: { type: "legacy" },
-      send: topUp(f.reactive, FUNDING.reactive.low, FUNDING.reactive.amount, f.lasnaWallet, FUNDING.reactive.reserve) },
-    { name: "inbox", client: c.base, signer: c.baseWallet, to: env.INBOX, debt: f.inboxDebt, fund: true,
-      send: topUp(f.inbox, FUNDING.inbox.low, FUNDING.inbox.amount, f.baseWallet, FUNDING.inbox.reserve) },
+      send: topUp(f.reactive, REACTIVE_FUNDING.low, REACTIVE_FUNDING.amount, f.lasnaWallet, REACTIVE_FUNDING.reserve) },
   ];
+  for (const d of desks) {
+    const m = f.inboxes[d.key], fund = d.funding;
+    plans.push({ name: `inbox on ${d.label}`, client: c.on[d.key].client, signer: c.on[d.key].wallet, to: d.inbox, debt: m.debt, fund: true,
+      tx: d.gasPriceWei ? { type: "legacy", gasPrice: BigInt(d.gasPriceWei) } : {},
+      send: topUp(m.inbox, parseEther(fund.low), parseEther(fund.amount), m.wallet, parseEther(fund.reserve)) });
+  }
   for (const p of plans) {
-    if (p.send > 0n) {
-      // the Inbox counts plain ETH as income, so its gas money goes through fund()
-      const hash = p.fund
-        ? await p.signer.writeContract({ address: p.to, abi: parseAbi(["function fund() payable"]), functionName: "fund", value: p.send, ...p.tx })
-        : await p.signer.sendTransaction({ to: p.to, value: p.send, ...p.tx });
-      await p.client.waitForTransactionReceipt({ hash });
-      console.log(`funded ${p.name} with ${p.send}: ${hash}`);
-    }
-    if (p.debt > 0n) {
-      const hash = await p.signer.writeContract({ address: p.to, abi: ABI, functionName: "coverDebt", ...p.tx });
-      await p.client.waitForTransactionReceipt({ hash });
-      console.log(`covered ${p.name} debt ${p.debt}: ${hash}`);
+    try {
+      if (p.send > 0n) {
+        // an Inbox counts plain ETH as income, so its gas money goes through fund()
+        const hash = p.fund
+          ? await p.signer.writeContract({ address: p.to, abi: parseAbi(["function fund() payable"]), functionName: "fund", value: p.send, ...p.tx })
+          : await p.signer.sendTransaction({ to: p.to, value: p.send, ...p.tx });
+        await p.client.waitForTransactionReceipt({ hash });
+        console.log(`funded ${p.name} with ${p.send}: ${hash}`);
+      }
+      if (p.debt > 0n) {
+        const hash = await p.signer.writeContract({ address: p.to, abi: ABI, functionName: "coverDebt", ...p.tx });
+        await p.client.waitForTransactionReceipt({ hash });
+        console.log(`covered ${p.name} debt ${p.debt}: ${hash}`);
+      }
+    } catch (err) {
+      console.error(`keeping ${p.name} funded failed: ${err.shortMessage ?? err.message}`); // the other plans still run
     }
   }
 }
 
 async function record(env, when) {
-  const c = clients(env);
+  const desks = desksOf(env);
+  const c = clients(env, desks);
   const journal = journalOf(env);
-  await index(env, c, journal);
+  await index(env, desks, c, journal);
   const rows = await journal.rows();
-  const rates = await prices(env, journal, rows);
+  const rates = await prices(desks, journal, rows);
   const now = Math.floor(Date.now() / 1000);
-  const statement = buildStatement(rows, { tokens: tokensOf(env), ptax: rates.ptax, usd: rates.usd, now });
-  const f = await money(env, c);
+  const statement = buildStatement(rows, { desks, ptax: rates.ptax, usd: rates.usd, now });
+  const f = await money(env, desks, c);
   const ether = (wei) => Number(wei) / 1e18;
+  const tryDesk = desks.find((d) => d.tryIt);
   const snapshot = {
     at: now, ...statement, ptax: rates.ptax, ptaxDates: rates.ptaxDates,
-    contracts: { reactive: env.REACTIVE, inbox: env.INBOX, reserve: env.RESERVE, testUsdc: env.TEST_USDC, taxTo: env.TAX_TO, savingsTo: env.SAVINGS_TO },
-    tryIt: env.FAUCET === "true", // the test dollar has a faucet (v2), so visitors can pay the Inbox themselves
-    money: { reactiveLreact: ether(f.reactive), reactiveDebt: ether(f.reactiveDebt), inboxEth: ether(f.inbox), inboxDebt: ether(f.inboxDebt), walletLreact: ether(f.lasnaWallet), walletEth: ether(f.baseWallet) },
+    contracts: {
+      reactive: env.REACTIVE, taxTo: env.TAX_TO, savingsTo: env.SAVINGS_TO,
+      desks: desks.map((d) => ({ key: d.key, chainId: d.chainId, label: d.label, explorer: d.explorer, inbox: d.inbox, reserve: d.reserve, testUsdc: d.testUsdc })),
+    },
+    // the test dollar has a faucet, so visitors can pay that chain's Inbox from their own wallet
+    tryIt: env.FAUCET === "true" && tryDesk ? { key: tryDesk.key, chainId: tryDesk.chainId, label: tryDesk.label, rpc: tryDesk.rpc, explorer: tryDesk.explorer, inbox: tryDesk.inbox, testUsdc: tryDesk.testUsdc, blockS: tryDesk.blockS } : null,
+    money: {
+      reactiveLreact: ether(f.reactive), reactiveDebt: ether(f.reactiveDebt), walletLreact: ether(f.lasnaWallet),
+      inboxes: Object.fromEntries(desks.map((d) => [d.key, { label: d.label, eth: ether(f.inboxes[d.key].inbox), debt: ether(f.inboxes[d.key].debt), walletEth: ether(f.inboxes[d.key].wallet) }])),
+    },
   };
   await journal.put("snapshot", JSON.stringify(snapshot));
-  if (c.baseWallet && when.getUTCMinutes() % 30 === 5) await keepFunded(env, c, f);
+  if (c.lasnaWallet && when.getUTCMinutes() % 30 === 5) await keepFunded(env, desks, c, f);
 }
 
 const PAGE_HEADERS = {

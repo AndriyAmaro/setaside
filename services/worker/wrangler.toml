@@ -17,19 +17,12 @@ tag = "v1"
 new_sqlite_classes = ["Journal"]
 
 [vars]
-BASE_RPC = "https://sepolia.base.org"
-BASE_LOGS_RPC = "https://base-sepolia-rpc.publicnode.com"
 LASNA_RPC = "https://lasna-rpc.rnk.dev/"
-REACTIVE = "0xF818D158B2B95f6DBe1b627eFF678Ab6931E8123"
-INBOX = "0x8BF43Cc4Ef75D5DEcBF6D90496526B879E880266"
-RESERVE = "0x098B80c1ceA73ab5CbA485134D111B82bAb70E45"
-TEST_USDC = "0x61b133c21BBB8066184191ed9785e6C2459Ffe49"
+REACTIVE = "0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c"
 TAX_TO = "0x53f4221C445f002ff9475A43fef74d208A0C15A9"
 SAVINGS_TO = "0xaA8878BA44860d2D0Df700567139522172DB8b89"
 OWNER = "0xFC3A67916dbb282D02BEBA221CCa16F93545A65e"
-PROXY = "0x476F44b11F5C942c58f4c8E3d0300E5710743585"
-FROM_BLOCK = "57985480"
-LASNA_FROM_BLOCK = "8194717"
-JOURNAL_NAME = "statement-v2"
+LASNA_FROM_BLOCK = "8263598"
+JOURNAL_NAME = "statement-v3"
 FAUCET = "true"
-TOKENS = '{"0x61b133c21bbb8066184191ed9785e6c2459ffe49": {"symbol": "tUSDC", "decimals": 6, "usd": 1}, "0x0000000000000000000000000000000000000000": {"symbol": "ETH", "decimals": 18, "usd": "ETH-USD"}}'
+DESKS = '[{"key": "base", "label": "Base Sepolia", "rpc": "https://sepolia.base.org", "logsRpc": "https://base-sepolia-rpc.publicnode.com", "explorer": "https://sepolia.basescan.org/", "blockS": 0.2, "safeLag": 10, "funding": {"low": "0.0005", "amount": "0.001", "reserve": "0.0005"}, "chainId": 84532, "inbox": "0x31C6b8ba3663C08FA837169bC06220f17D6c947c", "reserve": "0xAE92D6535d9a3d4101dB11423d023bFDb20a4e32", "proxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585", "testUsdc": "0x61b133c21BBB8066184191ed9785e6C2459Ffe49", "fromBlock": 58352128, "tokens": {"0x61b133c21bbb8066184191ed9785e6c2459ffe49": {"symbol": "tUSDC", "decimals": 6, "usd": 1}, "0x0000000000000000000000000000000000000000": {"symbol": "ETH", "decimals": 18, "usd": "ETH-USD"}}, "tryIt": true}, {"key": "sepolia", "label": "Ethereum Sepolia", "rpc": "https://ethereum-sepolia-rpc.publicnode.com", "explorer": "https://sepolia.etherscan.io/", "blockS": 12, "safeLag": 3, "funding": {"low": "0.00005", "amount": "0.0001", "reserve": "0.00005"}, "gasPriceWei": 1000, "chainId": 11155111, "inbox": "0xE1D13BfD8CCcd433d708F1982AE39935873FD627", "reserve": "0x3637E13f700C9D16cca7b363363C2589Ed674fc7", "proxy": "0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4", "testUsdc": "0x03D4086548837E73B331C4DAeFbE4a3F9D04F53A", "fromBlock": 12127565, "tokens": {"0x03d4086548837e73b331c4daefbe4a3f9d04f53a": {"symbol": "tUSDC", "decimals": 6, "usd": 1}, "0x0000000000000000000000000000000000000000": {"symbol": "ETH", "decimals": 18, "usd": "ETH-USD"}}, "tryIt": false}]'
