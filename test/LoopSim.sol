@@ -19,6 +19,7 @@ contract SystemStub {
 
     Subscription[] internal _subs;
     ISystemContract.CallbackConfiguration_V_1_0[] internal _queue;
+    mapping(uint256 chainId => uint64) public lastGasLimit; // of the last callback requested to each chain
 
     receive() external payable {}
 
@@ -34,6 +35,7 @@ contract SystemStub {
 
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory config_) external {
         _queue.push(config_);
+        lastGasLimit[config_.chainId] = config_.gasLimit;
     }
 
     function subscriptionCount() external view returns (uint256) {

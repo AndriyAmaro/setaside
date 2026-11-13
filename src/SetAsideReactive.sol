@@ -37,6 +37,7 @@ contract SetAsideReactive is AbstractReactive {
     ///         it landed on, so each chain's statement and reserve stand alone.
     struct Desk {
         address inbox;
+        uint64 callbackGas; // the gas limit of every callback to this chain
         uint256 lastClosed; // the last month whose statement this Inbox confirmed
         address[] tokens; // ERC-20 tokens with a rule here, in the order their rules were first set
         uint256[] pending; // months with a reserve here not yet released
@@ -44,7 +45,8 @@ contract SetAsideReactive is AbstractReactive {
 
     event Decided(uint256 indexed chainId, bytes32 indexed id, uint8 indexed what, uint256 detail);
     event Tick(uint256 indexed month, uint256 pendingMonths);
-    event InboxAdded(uint256 indexed chainId, address inbox);
+    event InboxAdded(uint256 indexed chainId, address inbox, uint64 callbackGas);
+    event CallbackGasSet(uint256 indexed chainId, uint64 callbackGas);
     event RuleSet(uint256 indexed chainId, address indexed token, bool on, uint16 taxBps, uint16 saveBps, uint256 minAmount);
 
     error NotOwner();
@@ -54,6 +56,7 @@ contract SetAsideReactive is AbstractReactive {
     error UnexpectedLog();
     error ZeroAddress();
     error TooManyChains();
+    error BadCallbackGas();
 
     uint256 public constant TRANSFER_TOPIC = uint256(keccak256("Transfer(address,address,uint256)"));
     uint256 public constant RECEIVED_ETH_TOPIC = uint256(keccak256("ReceivedEth(address,uint256)"));
@@ -68,9 +71,12 @@ contract SetAsideReactive is AbstractReactive {
     uint256 public constant CRON10000_TOPIC = 0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56;
     uint256 public constant DUE_DAY = 20; // as in the Reserve, which enforces it on its own chain's clock
 
-    /// @dev The callback proxy keeps part of the limit for itself: of 500k, a split received about 318k on Base
-    ///      Sepolia and ran out after its transfers. 900k leaves a wide margin; fees follow the gas used, not the limit.
-    uint64 public constant CALLBACK_GAS = 900_000;
+    /// @dev A callback's gas limit is set per chain, because chains price state differently: on Base Sepolia a split
+    ///      uses about 200k and 900k leaves a wide margin (the callback proxy keeps part of the limit: of 500k, a split
+    ///      received about 318k and ran out after its transfers); on Ethereum Sepolia, which prices new storage at
+    ///      about 117k gas a slot, a month's first split used 1.28M. Fees follow the gas used, not the limit.
+    uint64 public constant MIN_CALLBACK_GAS = 100_000; // the network's minimum
+    uint64 public constant MAX_CALLBACK_GAS = 5_000_000;
 
     /// @dev Every tick sends each chain at least one callback; a bound keeps a tick far under the 900k reactive gas cap.
     uint256 public constant MAX_CHAINS = 4;
@@ -91,14 +97,16 @@ contract SetAsideReactive is AbstractReactive {
         _;
     }
 
-    /// @notice Wires in the Inbox of one chain, once. An Inbox needs this contract's address, so it is deployed after;
-    ///         its first month to close is the one before it was added.
-    function addInbox(uint256 chainId_, address inbox_) external onlyOwner {
+    /// @notice Wires in the Inbox of one chain, once, with the gas limit of its callbacks. An Inbox needs this
+    ///         contract's address, so it is deployed after; its first month to close is the one before it was added.
+    function addInbox(uint256 chainId_, address inbox_, uint64 callbackGas_) external onlyOwner {
         if (inbox_ == address(0)) revert ZeroAddress();
         Desk storage desk = _desks[chainId_];
         if (desk.inbox != address(0)) revert InboxAlreadySet();
         if (_chains.length == MAX_CHAINS) revert TooManyChains();
+        _checkGas(callbackGas_);
         desk.inbox = inbox_;
+        desk.callbackGas = callbackGas_;
         desk.lastClosed = Calendar.previous(Calendar.monthOf(block.timestamp));
         _chains.push(chainId_);
         uint256[5] memory topics =
@@ -106,7 +114,20 @@ contract SetAsideReactive is AbstractReactive {
         for (uint256 i; i < topics.length; ++i) {
             SYSTEM.subscribe(chainId_, inbox_, topics[i], REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         }
-        emit InboxAdded(chainId_, inbox_);
+        emit InboxAdded(chainId_, inbox_, callbackGas_);
+    }
+
+    /// @notice A new gas limit for one chain's callbacks, for when that chain reprices its gas.
+    function setCallbackGas(uint256 chainId_, uint64 callbackGas_) external onlyOwner {
+        Desk storage desk = _desks[chainId_];
+        if (desk.inbox == address(0)) revert NoInbox();
+        _checkGas(callbackGas_);
+        desk.callbackGas = callbackGas_;
+        emit CallbackGasSet(chainId_, callbackGas_);
+    }
+
+    function _checkGas(uint64 gas) internal pure {
+        if (gas < MIN_CALLBACK_GAS || gas > MAX_CALLBACK_GAS) revert BadCallbackGas();
     }
 
     /// @notice How to split payments in `token` (address(0) for ETH) on one chain; a token address means nothing on
@@ -134,6 +155,10 @@ contract SetAsideReactive is AbstractReactive {
 
     function inboxOf(uint256 chainId_) external view returns (address) {
         return _desks[chainId_].inbox;
+    }
+
+    function callbackGas(uint256 chainId_) external view returns (uint64) {
+        return _desks[chainId_].callbackGas;
     }
 
     function lastClosed(uint256 chainId_) external view returns (uint256) {
@@ -272,10 +297,11 @@ contract SetAsideReactive is AbstractReactive {
 
     /// @dev Every callback goes back to the chain whose event or desk asked for it, never to another chain's Inbox.
     function _callback(uint256 chainId_, bytes memory payload) internal {
+        Desk storage desk = _desks[chainId_];
         SYSTEM.requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0({
             chainId: chainId_,
-            recipient: _desks[chainId_].inbox,
-            gasLimit: CALLBACK_GAS,
+            recipient: desk.inbox,
+            gasLimit: desk.callbackGas,
             payload: payload
         }));
     }

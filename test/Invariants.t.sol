@@ -63,7 +63,7 @@ contract World is LoopSim {
             chainOf[address(usdc)] = chainId;
         }
         _desks[i] = Desk(chainId, inbox, inbox.reserve(), usdc, taxBps, saveBps, 0);
-        reactive.addInbox(chainId, address(inbox));
+        reactive.addInbox(chainId, address(inbox), chainId == SEPOLIA ? 3_000_000 : 900_000);
         reactive.setRule(chainId, address(usdc), true, taxBps, saveBps, MIN);
     }
 

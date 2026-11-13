@@ -70,7 +70,7 @@ contract SetAsideTest is LoopSim {
         simReactive = IReactive(payable(address(reactive)));
         inbox = new Inbox(IPayable(payable(proxy)), address(reactive), taxTo, spendTo, savingsTo);
         reserve = inbox.reserve();
-        reactive.addInbox(CHAIN, address(inbox));
+        reactive.addInbox(CHAIN, address(inbox), 900_000);
         usdc = new TestUSDC();
         reactive.setRule(CHAIN, address(usdc), true, 2750, 2000, 10 * USDC); // 27.5% tax, 20% savings, under 10 is dust
         reactive.setRule(CHAIN, address(0), true, 2750, 0, 0.001 ether);
@@ -110,7 +110,7 @@ contract SetAsideTest is LoopSim {
         uint256 used = before - gasleft();
         // the proxy forwarded about 318k of a 500k limit on Base Sepolia; the limit is now 900k
         assertLt(used, 400_000, "first split of a month");
-        assertGt(reactive.CALLBACK_GAS(), 2 * used);
+        assertGt(reactive.callbackGas(CHAIN), 2 * used);
     }
 
     function test_eth_paid_to_the_inbox_is_split_too() public {
@@ -321,7 +321,7 @@ contract SetAsideTest is LoopSim {
         vm.expectRevert(SetAsideReactive.BadRule.selector);
         reactive.setRule(CHAIN, address(usdc), true, 9000, 2000, 0);
         vm.expectRevert(SetAsideReactive.InboxAlreadySet.selector);
-        reactive.addInbox(CHAIN, makeAddr("other"));
+        reactive.addInbox(CHAIN, makeAddr("other"), 900_000);
     }
 
     function test_subscriptions_cover_the_clock_the_inbox_and_each_ruled_token() public view {

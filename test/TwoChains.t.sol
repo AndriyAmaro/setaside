@@ -46,8 +46,8 @@ contract TwoChainsTest is LoopSim {
         chainOf[address(eth.reserve())] = SEPOLIA;
         chainOf[address(ethUsdc)] = SEPOLIA;
 
-        reactive.addInbox(CHAIN, address(base));
-        reactive.addInbox(SEPOLIA, address(eth));
+        reactive.addInbox(CHAIN, address(base), 900_000);
+        reactive.addInbox(SEPOLIA, address(eth), 3_000_000);
         reactive.setRule(CHAIN, address(baseUsdc), true, 2750, 2000, 10 * USDC);
         reactive.setRule(SEPOLIA, address(ethUsdc), true, 1500, 0, 10 * USDC); // another chain, another rule
         _settle();
@@ -128,6 +128,34 @@ contract TwoChainsTest is LoopSim {
         reactive.react(r);
     }
 
+    function test_each_chain_gets_callbacks_with_its_own_gas_limit() public {
+        _pay(baseUsdc, base, 1000 * USDC);
+        _pay(ethUsdc, eth, 1000 * USDC);
+        assertEq(_system().lastGasLimit(CHAIN), 900_000);
+        assertEq(_system().lastGasLimit(SEPOLIA), 3_000_000, "Sepolia prices new storage about 5x higher");
+        reactive.setCallbackGas(SEPOLIA, 4_000_000);
+        _tick(NOV_12 + 3 hours);
+        assertEq(_system().lastGasLimit(SEPOLIA), 4_000_000, "a repriced chain gets a new limit");
+        assertEq(_system().lastGasLimit(CHAIN), 900_000, "the other chain keeps its own");
+    }
+
+    function test_callback_gas_stays_within_the_networks_bounds_and_only_the_owner_sets_it() public {
+        vm.expectRevert(SetAsideReactive.BadCallbackGas.selector);
+        reactive.setCallbackGas(SEPOLIA, 99_999);
+        vm.expectRevert(SetAsideReactive.BadCallbackGas.selector);
+        reactive.setCallbackGas(SEPOLIA, 5_000_001);
+        vm.expectRevert(SetAsideReactive.BadCallbackGas.selector);
+        reactive.addInbox(1301, makeAddr("unichain inbox"), 50_000);
+        vm.expectRevert(SetAsideReactive.NoInbox.selector);
+        reactive.setCallbackGas(1301, 900_000);
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(SetAsideReactive.NotOwner.selector);
+        reactive.setCallbackGas(SEPOLIA, 900_000);
+        reactive.setCallbackGas(SEPOLIA, 100_000);
+        reactive.setCallbackGas(SEPOLIA, 5_000_000);
+        assertEq(reactive.callbackGas(SEPOLIA), 5_000_000);
+    }
+
     function test_rules_belong_to_a_chain() public view {
         (bool on,,,) = reactive.rules(CHAIN, address(ethUsdc));
         assertFalse(on, "Sepolia's token has no rule on Base");
@@ -138,15 +166,15 @@ contract TwoChainsTest is LoopSim {
 
     function test_each_chain_is_wired_once_and_the_list_is_bounded() public {
         vm.expectRevert(SetAsideReactive.InboxAlreadySet.selector);
-        reactive.addInbox(SEPOLIA, makeAddr("another inbox"));
+        reactive.addInbox(SEPOLIA, makeAddr("another inbox"), 3_000_000);
         vm.expectRevert(SetAsideReactive.ZeroAddress.selector);
-        reactive.addInbox(1301, address(0));
+        reactive.addInbox(1301, address(0), 900_000);
         vm.expectRevert(SetAsideReactive.NoInbox.selector);
         reactive.setRule(1301, address(ethUsdc), true, 1000, 0, 0);
-        reactive.addInbox(1301, makeAddr("unichain inbox"));
-        reactive.addInbox(1, makeAddr("mainnet inbox"));
+        reactive.addInbox(1301, makeAddr("unichain inbox"), 900_000);
+        reactive.addInbox(1, makeAddr("mainnet inbox"), 900_000);
         vm.expectRevert(SetAsideReactive.TooManyChains.selector);
-        reactive.addInbox(10, makeAddr("one too many"));
+        reactive.addInbox(10, makeAddr("one too many"), 900_000);
         uint256[] memory list = reactive.chains();
         assertEq(list.length, 4);
         assertEq(list[0], CHAIN);
@@ -162,7 +190,7 @@ contract TwoChainsTest is LoopSim {
             chainOf[address(extra)] = chainId_;
             chainOf[address(extra.reserve())] = chainId_;
             chainOf[address(token)] = chainId_;
-            reactive.addInbox(chainId_, address(extra));
+            reactive.addInbox(chainId_, address(extra), 900_000);
             reactive.setRule(chainId_, address(token), true, 2750, 2000, 10 * USDC);
         }
         _pay(baseUsdc, base, 1000 * USDC);
