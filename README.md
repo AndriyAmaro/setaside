@@ -188,7 +188,8 @@ stays in the Inbox for the owner to move.
 - **[`test/LoopSim.sol`](test/LoopSim.sol)** stands in for the network in Foundry: it places contracts on chains,
   matches subscriptions with their topic filters and wildcards, delivers clock ticks, runs callbacks through each
   chain's proxy until the loop settles, and refuses a callback addressed to a contract on another chain.
-- **Mutation testing: 188 of 190 mutants killed.** [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
+- **Mutation testing: 188 of 190 mutants killed** (the full run: [`docs/mutation.txt`](docs/mutation.txt)).
+  [`tools/mutate.py`](tools/mutate.py) breaks one thing at a time
   in the five contracts and checks that a test fails. The first run killed 131 and named 52 survivors, each of which
   has a test now; the two-chain contract's run named one more (a log from a chain with no Inbox, sent to the zero
   address), now refused by a test. The two left are equivalent: they swap `<` for `<=` where both sides give the
