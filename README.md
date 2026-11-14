@@ -46,7 +46,7 @@ I am a freelance developer in Brazil, and more and more of my income arrives in 
 stablecoins or network tokens, on whatever chain the organizer pays from. Part of every payment belongs to the tax
 office (monthly *carnê-leão*), and the classic mistake is to spend it before it is due.
 
-**SetAside makes that mistake impossible.** I give organizers my **Inbox** address on their chain (one on Base
+**SetAside takes that mistake out of my hands.** I give organizers my **Inbox** address on their chain (one on Base
 Sepolia, one on Ethereum Sepolia), and every payment is split the moment it lands, by one reactive contract on
 Reactive Network, with no server and no button:
 
@@ -114,8 +114,8 @@ split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a secon
   reserves, its rules) and sends every callback back to the chain that asked for it; each clock tick closes,
   releases and reconciles every chain. Nothing crosses chains but the decisions: Base Sepolia's money is split on
   Base Sepolia, Ethereum Sepolia's on Ethereum Sepolia, and each chain's statement stands alone. Chains price gas
-  differently, so each desk has its own callback gas limit: a month's first split used 1.28M gas on Ethereum
-  Sepolia, which prices new storage at about 117k gas a slot, against about 200k on Base Sepolia.
+  differently, so each desk has its own callback gas limit: a month's first split used 1.22M gas on Ethereum
+  Sepolia, which prices new state far higher, against 315k on Base Sepolia.
 - **It keeps time without a cron job of mine.** It subscribes to Reactive Network's own clock (`Cron10000` from the
   system contract, about every 3 hours) and does the monthly work on the first tick after each date. Each Reserve
   checks the date again with its own chain's clock, so a wrong clock can never release money early.
@@ -155,15 +155,31 @@ stays in the Inbox for the owner to move.
 - Gas money for callbacks goes through `Inbox.fund()`, so a top-up is never mistaken for income.
 - A payment that cannot be split stays in the Inbox, where the owner can move it; the Reserve is out of reach.
 
+## Limits, stated plainly
+
+- **SetAside guards against habit, not against a decision.** Before money arrives, the owner key can switch a rule
+  off or set its tax to 0 (`setRule`), change where savings and spending go (`setRoutes`), or move a payment that was
+  never split (`sweep`, `withdraw`). Each change is an on-chain event. What no key can do is take a split payment's
+  tax early: the Reserve has no owner.
+- **27.5% is a reserve, not a tax bill.** It is the top rate of Brazil's monthly income tax table, used as a flat
+  reserve so it always covers the tax; the accountant computes the actual tax from the statement in reais, and the
+  tax address is the wallet I pay it from.
+- **A release is all or nothing for a month.** If a token in the Reserve refused its transfer, that month's release
+  would fail on every tick until the token allowed it. The two tokens in use, the test dollar and ETH, never refuse.
+- **A reconciled payment is booked when it is reconciled.** A payment missed during a pause is split one or two ticks
+  later and booked in that month, so one that lands minutes before midnight on a month's last day can fall into the
+  next month. A pause longer than a month would also skip one month's statement, because a tick closes only the
+  previous month.
+
 ## Tested like it matters
 
-- **53 Foundry tests** drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
+- **53 Foundry tests** (forge counts 54 with the invariant suite) drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
   releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
   `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years. Ten of them
   ([`test/TwoChains.t.sol`](test/TwoChains.t.sol)) run two Inboxes with different rules: each chain splits by its
   own rule, the clock closes and releases both, a payment missed on one chain is reconciled there, a transfer to one
   chain's Inbox reported from another chain is refused, and each chain gets callbacks with its own gas limit.
-- **5 invariants hold on both chains under 2,560 random actions per run**
+- **5 invariants hold on both chains over 64 random runs of 40 actions each**
   ([`test/Invariants.t.sol`](test/Invariants.t.sol)): the fuzzer pays on either chain (seen, missed during a pause,
   or dust), moves the clock hours to days at a time, and asks either Reserve to release any month, due or not.
   After every action, on each chain, every dollar is in one of five places, the books match the money, the Reserve
@@ -203,7 +219,10 @@ ok    tUSDC payment 0xe559b6b4… at 2026-11-13 17:53 UTC: split
 all checks passed
 ```
 
-Standard library only, no key (it carries its own Keccak-256, checked against Foundry's `cast`).
+Standard library only, no key (it carries its own Keccak-256, checked against Foundry's `cast`). Check 3 (the
+Reserve paid only the tax address, and only after the due date) has nothing to check until the first release:
+November's statement goes on-chain on the first clock tick of 2026-12-01 (UTC), and November's reserve is released
+on the first tick after 2026-12-20 00:00 UTC.
 
 ## Try it
 
@@ -217,11 +236,12 @@ Each payment is one reactive transaction to decide, one callback to split, and o
 each clock tick is one reactive transaction (about 8 a day) and one reconcile callback per chain. Measured on Lasna:
 a payment costs about 0.028 lREACT, and a tick costs 0.0153 lREACT with one chain and 0.0201 with two (the first v3 tick, [`0x2cbf9b90…`](https://lasna.reactscan.net/tx/0x2cbf9b90c3f9c9261598681312e45c333d919a93c1ef4978059af6ceed42aaa5)),
 so the clock alone burns about 0.16 lREACT a day. Callbacks are paid in each chain's ETH
-by its Inbox: about 6e-7 ETH on Base Sepolia, and about 1e-11 ETH on Ethereum Sepolia, where the Reactive relayer
+by its Inbox: about 9.5e-7 ETH a split on Base Sepolia (1.9e-6 for a month's first, which creates its storage),
+and about 1e-11 ETH on Ethereum Sepolia, where the Reactive relayer
 pays about 20 wei of gas. Two lessons set the callback gas limits. From the first deployment
 ([`deployments/base_sepolia-v0.json`](deployments/base_sepolia-v0.json)): the callback proxy keeps part of the limit
 for itself (of 500k, the split received about 318k and ran out after its transfers), so Base Sepolia gets 900k. From
-Ethereum Sepolia: new storage costs about 117k gas a slot there, a month's first split used 1.28M, so it gets 3M.
+Ethereum Sepolia: a month's first split used 1.22M gas there (315k on Base Sepolia), so it gets 3M.
 Fees follow the gas used, not the limit.
 
 ## The statement
