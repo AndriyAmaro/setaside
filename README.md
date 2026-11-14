@@ -26,6 +26,7 @@
 <table>
   <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
   <tr><td align="right"><b>1.6&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8 blocks, 5 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
+  <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
@@ -144,6 +145,21 @@ never happening:
 ETH is the one exception: the Inbox's ETH balance is also its gas money, so an ETH payment missed during a pause
 stays in the Inbox for the owner to move.
 
+This ran live on 2026-11-14. To stand in for a payment the reactive contract missed, I switched the rule off, paid
+the Inbox, and switched it back on. Nobody touched the payment after that; two clock ticks later it was split and
+booked like any other, and `tools/check.py` reports it as covered by a later-tick split:
+
+| Chain | Block | Time (UTC) | Step | Transaction |
+|:--|--:|--:|:--|:--|
+| Reactive Lasna | 8339062 | 16:05:02 | I switch Base Sepolia's tUSDC rule off | [`0x98ec712a…`](https://lasna.reactscan.net/tx/0x98ec712af6fc7548ce945559492b437768d8b4ad2bb37e3aca9a1ae9c1ba94f5) |
+| Base Sepolia | 58752189 | 16:05:06 | 20 tUSDC land in the Inbox | [`0x8255412a…`](https://sepolia.basescan.org/tx/0x8255412a85afabf4436b89763b721e3f7f529ede236d3f0509250b9cbadbc684) |
+| Reactive Lasna | 8339066 | 16:05:06 | reactive contract skips it: no rule for this token | [`0x831ecc19…`](https://lasna.reactscan.net/tx/0x831ecc1974af376aee888659200c4cfa72ec5f246d88603c93b6f8e6ef442a3b) |
+| Reactive Lasna | 8339106 | 16:05:48 | I switch the rule back on and touch nothing else | [`0x47456da1…`](https://lasna.reactscan.net/tx/0x47456da140a3a4e36c021b576361a023da3557eddea201459e6e45c6a9798587) |
+| Reactive Lasna | 8340001 | 16:21:33 | clock tick: the Inbox notes the 20 tUSDC, too young to split | [`0x5a409a5b…`](https://lasna.reactscan.net/tx/0x5a409a5b63c1ac9ba2f918dd68f72e09b4ad06552933992de4b052006b00f680) |
+| Reactive Lasna | 8350001 | 19:19:31 | next clock tick asks the Inbox to reconcile again | [`0xcd1e6220…`](https://lasna.reactscan.net/tx/0xcd1e6220cc1c5416bc5a5abf26ea12951cd2b6d7ddb48d2bfe08e9fe95a24bcc) |
+| Base Sepolia | 58810528 | 19:19:34 | Inbox splits the 20 tUSDC it had seen: 5.5 locked, 4 saved, 10.5 to spend | [`0x286fcb96…`](https://sepolia.basescan.org/tx/0x286fcb96f9ca2176522fcb49945eb662874c7f7de1492506ab5aee39b527930d) |
+| Reactive Lasna | 8350003 | 19:19:34 | reactive contract records that November holds a reserve on Base Sepolia | [`0xf0759ec0…`](https://lasna.reactscan.net/tx/0xf0759ec005fd7b9e02f0bd390f83f8a17dcf33b599d1e5a28be285d54e28f6b3) |
+
 ## Safety rules, in the contracts
 
 - Callbacks are accepted only from the Reactive callback proxy **and** only on behalf of this reactive contract.
@@ -204,18 +220,24 @@ by chain, without trusting the statement page (an excerpt):
 == Base Sepolia ==
 1. Splits add up and their money moved
 ok    split 0x51d6d2da… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
+...
+ok    later-tick split 0x286fcb96… tUSDC: 20000000 = 5500000 tax + 4000000 saved + 10500000 spent, moved as booked
 2. The Reserve holds what was held minus what was released
-ok    tUSDC: held - released = 11000000, Reserve balance 11000000
+ok    tUSDC: held - released = 27500000, Reserve balance 27500000
 4. Every payment into the Inbox was split, refused and reported, or covered later
 ok    tUSDC payment 0xe593c99e… at 2026-11-13 17:52 UTC: split
+...
+ok    tUSDC payment 0x8255412a… at 2026-11-14 16:05 UTC: covered by a later-tick split
 
 == Ethereum Sepolia ==
 1. Splits add up and their money moved
 ok    split 0xa4ff93a9… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
+...
 2. The Reserve holds what was held minus what was released
-ok    tUSDC: held - released = 11000000, Reserve balance 11000000
+ok    tUSDC: held - released = 22000000, Reserve balance 22000000
 4. Every payment into the Inbox was split, refused and reported, or covered later
 ok    tUSDC payment 0xe559b6b4… at 2026-11-13 17:53 UTC: split
+...
 
 all checks passed
 ```
