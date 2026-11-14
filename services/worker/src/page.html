@@ -189,7 +189,7 @@ function renderLast() {
   const part = (cls, label, x, extra) => el("div", { class: cls }, el("div", { class: "k" }, label), el("div", { class: "v" }, `${num(x)} ${p.symbol}`), extra && el("div", { class: "small muted" }, extra));
   node.replaceChildren(
     el("div", { class: "split-head" },
-      el("div", {}, el("div", { class: "split-amount" }, `${num(p.amount)} ${p.symbol}`), el("div", { class: "muted" }, `on ${p.chainLabel}, from ${short(p.payer ?? "")} on ${when(p.receivedAt ?? p.splitAt)}${p.brl !== null ? `, ${brl(p.brl)}` : ""}`)),
+      el("div", {}, el("div", { class: "split-amount" }, `${num(p.amount)} ${p.symbol}`), el("div", { class: "muted" }, `on ${p.chainLabel}, ${p.reconciled ? "missed earlier and split by a later clock tick" : `from ${short(p.payer ?? "")}`} on ${when(p.receivedAt ?? p.splitAt)}${p.brl !== null ? `, ${brl(p.brl)}` : ""}`)),
       p.loopS !== null && el("div", { class: "muted" }, `split ${p.loopS.toFixed(1)} s after it landed, with no server in the way`)),
     el("div", { class: "bar", role: "img", "aria-label": `Split: ${pct(p.tax)} tax, ${pct(p.saved)} savings, ${pct(p.spent)} spending` },
       el("div", { class: "tax grow", style: `width:${pct(p.tax)}` }, pct(p.tax)),
@@ -233,7 +233,7 @@ function renderMonths() {
 function renderPayments() {
   const rows = data.incomes.map((p) => el("tr", {},
     el("td", {}, when(p.receivedAt ?? p.splitAt), el("div", { class: "small muted" }, p.chainLabel)),
-    el("td", {}, p.payer ? short(p.payer) : p.reconciled ? "missed while paused" : ""),
+    el("td", {}, p.payer ? short(p.payer) : p.reconciled ? "missed earlier" : ""),
     el("td", { class: "n" }, `${num(p.amount)} ${p.symbol}`),
     el("td", { class: "n" }, p.tax !== undefined ? num(p.tax)
       : p.reconciledBy ? el("span", { class: "muted" }, "in a later-tick split") : (p.skipped ?? "pending")),
