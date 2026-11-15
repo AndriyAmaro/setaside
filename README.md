@@ -136,7 +136,8 @@ never happening:
   one or two ticks later, booked in the month like any other. Money younger than one tick is left alone, so a fresh
   payment whose split is on its way is never split twice (a test drives exactly that race).
 - **The Worker keeps it funded.** Every 30 minutes it tops up the reactive contract and the Inbox when they run low
-  and covers any debt. It learned this the hard way: Lasna refuses EIP-1559 transactions with a zero tip, so the
+  and covers any debt, from a funding wallet of its own that holds a little test gas money and owns nothing: top-ups
+  and debt covers are open to anyone, so the owner key never reaches the Worker. It learned this the hard way: Lasna refuses EIP-1559 transactions with a zero tip, so the
   first top-ups failed in silence until the scheduled run surfaced the error; they are legacy transactions now, and
   the first automatic top-up covered a real debt on 2026-11-12.
 - **The tax is never at risk.** The Reserve holds no gas money, and anyone can release a due month, so a stopped

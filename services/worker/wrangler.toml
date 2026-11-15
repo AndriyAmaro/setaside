@@ -1,5 +1,6 @@
-# Cloudflare Worker for SetAside. No secret lives here: the testnet-only owner key (used only to keep the paying
-# contracts funded) is set once with `npx wrangler secret put OWNER_KEY`. Addresses are public.
+# Cloudflare Worker for SetAside. No secret lives here: the key of a funding wallet that only keeps the paying
+# contracts funded (it holds a little test gas money and has no power over any contract) is set once with
+# `npx wrangler secret put FUNDER_KEY`. The owner key never reaches the Worker. Addresses are public.
 name = "setaside"
 main = "src/worker.js"
 compatibility_date = "2026-11-11"
@@ -21,7 +22,7 @@ LASNA_RPC = "https://lasna-rpc.rnk.dev/"
 REACTIVE = "0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c"
 TAX_TO = "0x53f4221C445f002ff9475A43fef74d208A0C15A9"
 SAVINGS_TO = "0xaA8878BA44860d2D0Df700567139522172DB8b89"
-OWNER = "0xFC3A67916dbb282D02BEBA221CCa16F93545A65e"
+FUNDER = "0xfab57AbC4f0aCbd35B1c186d4281aCa035cb4Cf3"
 LASNA_FROM_BLOCK = "8263598"
 JOURNAL_NAME = "statement-v3"
 FAUCET = "true"

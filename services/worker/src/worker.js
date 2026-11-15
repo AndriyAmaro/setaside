@@ -68,7 +68,8 @@ const desksOf = (env) => JSON.parse(env.DESKS).map((d) => ({ ...d, tokens: Objec
 
 function clients(env, desks) {
   const reactive = createPublicClient({ chain: lasna, transport: http(env.LASNA_RPC) });
-  const account = env.OWNER_KEY ? privateKeyToAccount(env.OWNER_KEY) : null;
+  // the funding wallet's key: it pays top-ups and debt covers, which anyone may send; it owns nothing
+  const account = env.FUNDER_KEY ? privateKeyToAccount(env.FUNDER_KEY) : null;
   const lasnaWallet = account && createWalletClient({ account, chain: lasna, transport: http(env.LASNA_RPC) });
   const on = {};
   for (const d of desks) {
@@ -172,11 +173,11 @@ async function prices(desks, journal, rows) {
 }
 
 async function money(env, desks, c) {
-  const owner = c.lasnaWallet?.account.address ?? env.OWNER;
+  const funder = c.lasnaWallet?.account.address ?? env.FUNDER;
   const [reactive, reactiveDebt, lasnaWallet] = await Promise.all([
     c.reactive.getBalance({ address: env.REACTIVE }),
     c.reactive.readContract({ address: SYSTEM, abi: ABI, functionName: "debt", args: [env.REACTIVE] }),
-    c.reactive.getBalance({ address: owner }),
+    c.reactive.getBalance({ address: funder }),
   ]);
   const inboxes = {};
   await Promise.all(desks.map(async (d) => {
@@ -184,7 +185,7 @@ async function money(env, desks, c) {
     const [inbox, debt, wallet] = await Promise.all([
       client.getBalance({ address: d.inbox }),
       client.readContract({ address: d.proxy, abi: ABI, functionName: "debt", args: [d.inbox] }),
-      client.getBalance({ address: owner }),
+      client.getBalance({ address: funder }),
     ]);
     inboxes[d.key] = { inbox, debt, wallet };
   }));
