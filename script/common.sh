@@ -7,7 +7,7 @@ net_info() { # sets CHAIN_ID, PROXY, NET_GAS_PRICE (empty: the node's estimate) 
     # Ethereum Sepolia's base fee is a few dozen wei and the Reactive relayer pays about 20 wei there. Creating
     # state costs about 7x the gas it does on Base Sepolia (the Inbox took 13.9M), so a gwei-level price (the node's
     # suggestion) would cost real faucet money: pay a few times the base fee instead. A month's first split used
-    # 1.28M gas there (about 200k on Base Sepolia), hence the larger callback limit
+    # 1.22M gas there (315k on Base Sepolia, 158k for a later split), hence the larger callback limit
     sepolia)          CHAIN_ID=11155111; PROXY=0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4; NET_GAS_PRICE=200; CALLBACK_GAS=3000000 ;;
     base_sepolia)     CHAIN_ID=84532;    PROXY=0x476F44b11F5C942c58f4c8E3d0300E5710743585; NET_GAS_PRICE=; CALLBACK_GAS=900000 ;;
     unichain_sepolia) CHAIN_ID=1301;     PROXY=0x775c9B990ADe401060B78D0e98684eEf8d2466C1; NET_GAS_PRICE=; CALLBACK_GAS=900000 ;;

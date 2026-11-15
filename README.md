@@ -288,6 +288,20 @@ waiting for the reactive contract on Reactive Lasna to split it...
 split in block 59219327, 9 blocks later (about 1.8 s): 5.5 tUSDC tax locked, 4 saved, 10.5 to spend
 ```
 
+## Going live
+
+For the buildathon it runs on testnets with a test dollar. On mainnet the contracts stay as they are; only the
+addresses they are given change:
+
+- the reactive contract on Reactive mainnet (chain 1597, `https://mainnet-rpc.rnk.dev/`), paid in REACT;
+- an Inbox on Base (chain 8453), wired to Base's callback proxy `0xCc780DdE33f56f55dE778D42c930959374a4a068` (from
+  [Reactive's docs](https://dev.reactive.network/origins-and-destinations)), one more line in `net_info`
+  ([`script/common.sh`](script/common.sh));
+- a rule for Base's USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`): 27.5% tax, 20% savings;
+- real wallets for tax, savings and spending, and the Worker pointed at the new addresses.
+
+The gas is the same as measured here, paid in REACT on Reactive and in ETH on Base.
+
 ## What it costs
 
 Each payment is one reactive transaction to decide, one callback to split, and one reactive transaction to confirm;
