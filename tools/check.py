@@ -23,12 +23,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# publicnode first (sepolia.base.org caps getLogs at 200 blocks); some of its nodes drop old logs ("pruned history
+# unavailable") or trail the head, and Tenderly's public gateway answers then
 RPCS = {
-    "base_sepolia": "https://base-sepolia-rpc.publicnode.com",  # sepolia.base.org caps getLogs at 200 blocks
-    "sepolia": "https://ethereum-sepolia-rpc.publicnode.com",
+    "base_sepolia": ["https://base-sepolia-rpc.publicnode.com", "https://base-sepolia.gateway.tenderly.co"],
+    "sepolia": ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"],
 }
 LABELS = {"base_sepolia": "Base Sepolia", "sepolia": "Ethereum Sepolia"}
-RPC = RPCS["base_sepolia"]  # the chain being checked; main() sets it
+RPC = RPCS["base_sepolia"]  # the chain being checked, in order of preference; main() sets it
 SPAN = 25_000
 TICK_S = 10_000 * 1.0  # Cron10000: 10,000 Lasna blocks of about a second
 TOPIC = {
@@ -96,12 +98,19 @@ assert "0x" + keccak256(b"Transfer(address,address,uint256)").hex() == TOPIC["Tr
 # ---------------------------------------------------------------- chain data
 
 def rpc(method: str, params: list):
-    req = urllib.request.Request(RPC, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": "setaside-check/0.1"})
-    body = json.load(urllib.request.urlopen(req, timeout=30))
-    if "error" in body:
-        raise RuntimeError(f"{method}: {body['error']}")
-    return body["result"]
+    error = None
+    for url in RPC:
+        req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
+                                     headers={"Content-Type": "application/json", "User-Agent": "setaside-check/0.1"})
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=30))
+        except (OSError, ValueError) as err:
+            error = err
+            continue
+        if "error" not in body:
+            return body["result"]
+        error = body["error"]
+    raise RuntimeError(f"{method}: {error}")
 
 
 def logs(address, topics, from_block: int) -> list[dict]:
