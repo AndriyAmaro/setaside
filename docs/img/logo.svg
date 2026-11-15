@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- SetAside: every payment split as it lands, 27.5% tax (locked), 20% savings, the rest to spend -->
+  <rect width="512" height="512" rx="112" fill="#0c1018"/>
+  <rect x="72" y="214" width="96" height="84" rx="18" fill="#8f95f9"/>
+  <rect x="180" y="214" width="66" height="84" rx="18" fill="#4fd1b5"/>
+  <rect x="258" y="214" width="182" height="84" rx="18" fill="#f2b04b"/>
+  <g fill="none" stroke="#8f95f9" stroke-width="26" stroke-linecap="round">
+    <path d="M90 186 V150 A30 30 0 0 1 150 150 V186"/>
+  </g>
+  <g fill="none" stroke="#4fd1b5" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M213 330 V374 M196 357 L213 374 L230 357"/>
+  </g>
+  <g fill="none" stroke="#f2b04b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M349 330 V374 M332 357 L349 374 L366 357"/>
+  </g>
+</svg>
