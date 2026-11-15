@@ -18,6 +18,7 @@ Exit code 1 if any check fails.
 import argparse
 import json
 import sys
+import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -99,7 +100,10 @@ assert "0x" + keccak256(b"Transfer(address,address,uint256)").hex() == TOPIC["Tr
 
 def rpc(method: str, params: list):
     error = None
-    for url in RPC:
+    # every endpoint in turn, three rounds: a dropped connection or a failed DNS lookup should not fail the check
+    for url in [u for _ in range(3) for u in RPC]:
+        if error is not None and url == RPC[0]:
+            time.sleep(2)
         req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
                                      headers={"Content-Type": "application/json", "User-Agent": "setaside-check/0.1"})
         try:
