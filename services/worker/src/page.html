@@ -262,7 +262,9 @@ function renderAlone() {
       el("p", { class: "small" }, "No owner, one rule: nothing leaves before the due date, and only to the tax address fixed when it was deployed. Not even I can take it early."),
       el("p", { class: "small muted", style: "margin:0" }, ...perChain((d) => [`Reserve on ${d.label}: `, addr(d.key, d.reserve)]), el("br", {}), "Tax address (the same on every chain): ", addr(c.desks[0].key, c.taxTo))),
     el("div", { class: "card" }, el("h3", {}, "Kept funded"),
-      el("p", { class: "small" }, `Reactive contract ${m.reactiveLreact.toFixed(4)} lREACT${m.reactiveDebt > 0 ? `, debt ${m.reactiveDebt}` : ", no debt"}. ${funded}, for callbacks. A Worker tops them up when they run low.`),
+      el("p", { class: "small" }, `Reactive contract ${m.reactiveLreact.toFixed(4)} lREACT${m.reactiveDebt > 0 ? `, debt ${m.reactiveDebt}` : ", no debt"}. ${funded}, for callbacks. A Worker tops them up when they run low, from a funding wallet that holds ${m.walletLreact.toFixed(2)} lREACT and owns nothing.`),
+      // the clock's measured cost (README, "What it costs"); payments add about 0.028 lREACT each
+      el("p", { class: "small" }, `Together they pay the clock for about ${Math.floor((m.reactiveLreact + m.walletLreact) / 0.16)} more days, at 0.16 lREACT a day; the funding wallet is refilled by hand from the free faucet.`),
       el("p", { class: "small muted", style: "margin:0" }, ...perChain((d) => [`Inbox on ${d.label}: `, addr(d.key, d.inbox)]))));
 }
 
