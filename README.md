@@ -26,7 +26,7 @@
 
 <table>
   <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
-  <tr><td align="right"><b>1.6&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8 blocks, 5 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
+  <tr><td align="right"><b>1.7&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8.5 blocks over 6 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
   <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
@@ -113,8 +113,9 @@ contract on Lasna split both, each with a callback to its own chain:
 </p>
 
 Four more payments of 10 tUSDC on each chain followed, one at a time: on Base Sepolia the splits took 9, 8, 8 and 5
-blocks (a median of 8 blocks, 1.6 s, over all five), on Ethereum Sepolia 1, 1, 1 and 2 blocks. All ten are on the
-[live statement](https://setaside.andrifullstackdev.workers.dev/), with their transactions.
+blocks (a median of 8 blocks, 1.6 s, over all five), on Ethereum Sepolia 1, 1, 1 and 2 blocks. A sixth on Base
+Sepolia, 20 tUSDC paid from a terminal with `tools/pay.py` on 2026-11-15, took 9 blocks (median 8.5 blocks, 1.7 s,
+over six). All are on the [live statement](https://setaside.andrifullstackdev.workers.dev/), with their transactions.
 
 Earlier one-chain deployments did the same on Base Sepolia: v2 split 40 tUSDC 6 blocks (1.2 s) after it landed, v1
 split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a second after it landed.
