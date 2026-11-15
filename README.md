@@ -25,13 +25,13 @@
 <br>
 
 <table>
-  <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
-  <tr><td align="right"><b>1.7&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8.5 blocks over 6 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
-  <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
+  <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
+  <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
-  <tr><td align="right"><b>4&nbsp;/&nbsp;4</b></td><td>checks of the books passing on both chains in <code>tools/check.py</code>, from public chain data only</td></tr>
+  <tr><td align="right"><b>1.7&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8.5 blocks over 6 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
+  <tr><td align="right"><b>3&nbsp;/&nbsp;3</b></td><td>checks of the books that have data pass on both chains in <code>tools/check.py</code>, from public chain data only; the fourth, on releases, starts with the first release after December 20</td></tr>
 </table>
 
 <p align="center">
@@ -49,6 +49,7 @@
 | **Set It and Forget It**: a tool you'd actually keep running | it has run on its own since 2026-11-12 (on two chains since 2026-11-13), a clock tick about every 3 hours; November's statement goes on-chain at the first tick of December and its tax reserve is released after the 20th, with nobody pressing anything ([live statement](https://setaside.andrifullstackdev.workers.dev/)) |
 | **Set It and Forget It**: a clear personal purpose | my own income: hackathon prizes in crypto, and Brazil's monthly *carnê-leão*, whose money I must not spend first ([the problem](#the-problem)) |
 | **Set It and Forget It**: a creative take on event-driven logic | three kinds of events and no server: token transfers into an Inbox split the money, the Inbox's own events confirm it, and the network's clock closes months, releases the tax and splits a payment the contract missed ([live, 3 h later](#when-the-reactive-contract-runs-out-of-lreact)) |
+| **Set It and Forget It**: the month close and the release, not run live yet | the first close is the first tick of December and the first release the first tick after December 20; until then tests drive both to the second (`test_a_due_month_is_released_at_the_first_second_of_the_20th`, `test_the_clock_closes_and_releases_every_chain`) |
 | **Execution**: reactive transactions and callbacks on-chain | every payment is a loop of four transactions across Base Sepolia or Ethereum Sepolia and Lasna, each listed on the page; [the first payments](#the-first-payments-end-to-end) with their hashes, and `tools/pay.py` pays one from a terminal and prints its split |
 | **Integration**: the reactive contract does real work | it holds the rules and the books of every chain, decides each split, closes and releases the months by the clock, and retries what a callback lost; the Inbox only carries out its callbacks ([why a reactive contract](#why-this-needs-a-reactive-contract)) |
 | **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the accountant gets the month in reais at the Central Bank's PTAX rate, with a CSV |
@@ -71,7 +72,10 @@ Reactive Network, with no server and no button:
 
 The network's own clock does the monthly work: on the first tick of a month the last month's statement goes
 on-chain, and on the first tick after the 20th the reserve is released to the tax address. My accountant gets a
-statement in reais at the Central Bank's PTAX rate, with a CSV per month.
+statement in reais at the Central Bank's PTAX rate, with a CSV per month. From the tax wallet I sell the month's reserve for reais
+and pay the *carnê-leão* DARF, due on the last business day of the month
+after the income, for the amount the accountant computes;
+27.5% is the top rate of the table, so the reserve always covers it and what is left over stays mine.
 
 ```mermaid
 sequenceDiagram
@@ -129,8 +133,9 @@ split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a secon
   reserves, its rules) and sends every callback back to the chain that asked for it; each clock tick closes,
   releases and reconciles every chain. Nothing crosses chains but the decisions: Base Sepolia's money is split on
   Base Sepolia, Ethereum Sepolia's on Ethereum Sepolia, and each chain's statement stands alone. Chains price gas
-  differently, so each desk has its own callback gas limit: a month's first split used 1.22M gas on Ethereum
-  Sepolia, which prices new state far higher, against 315k on Base Sepolia.
+  differently, so each desk has its own callback gas limit: a month's first split used [1.22M gas](https://sepolia.etherscan.io/tx/0xa4ff93a9b54ec6c8b12aeb11a974d856dafa468233ff6e7cc5d132ff2d4a94c4) on
+  Ethereum Sepolia, which prices new state far higher, against [315k](https://sepolia.basescan.org/tx/0x51d6d2da8c68b301d222f788dd7bbf754edee7a635bebabc6fe0ba4f5e26b502)
+  on Base Sepolia, where a later split in the month uses [158k](https://sepolia.basescan.org/tx/0x0f769e0c37c677e961d3aa576121893ac1af6ec9f8b3d7d401cb0fc26cba7d59).
 - **It keeps time without a cron job of mine.** It subscribes to Reactive Network's own clock (`Cron10000` from the
   system contract, about every 3 hours) and does the monthly work on the first tick after each date. Each Reserve
   checks the date again with its own chain's clock, so a wrong clock can never release money early.
@@ -188,6 +193,10 @@ booked like any other, and `tools/check.py` reports it as covered by a later-tic
 
 ## Limits, stated plainly
 
+- **It runs on gas money that someone tops up.** The clock costs about 0.16 lREACT a day and each payment about
+  0.028, paid from the reactive contract's balance. The Worker refills it from a funding wallet, and that wallet is
+  refilled by hand from Reactive's free faucet; a contract that runs dry pauses until it is covered, and the
+  payments of the pause are then [split by the clock](#when-the-reactive-contract-runs-out-of-lreact).
 - **SetAside guards against habit, not against a decision.** Before money arrives, the owner key can switch a rule
   off or set its tax to 0 (`setRule`), change where savings and spending go (`setRoutes`), or move a payment that was
   never split (`sweep`, `withdraw`). Each change is an on-chain event. What no key can do is take a split payment's
