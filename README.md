@@ -14,6 +14,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **[Live statement](https://setaside.andrifullstackdev.workers.dev/)** &nbsp;|&nbsp;
+[For the judges](#what-the-judges-asked-for-and-where-it-is) &nbsp;|&nbsp;
 [The first payments](#the-first-payments-end-to-end) &nbsp;|&nbsp;
 [Why a reactive contract](#why-this-needs-a-reactive-contract) &nbsp;|&nbsp;
 [When lREACT runs out](#when-the-reactive-contract-runs-out-of-lreact) &nbsp;|&nbsp;
@@ -40,6 +41,18 @@
 </picture>
 <br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: an Inbox per chain, every split, the reserve per month, and the CSV for the accountant.</sub>
 </p>
+
+## What the judges asked for, and where it is
+
+| Asked for | Where it is |
+|:--|:--|
+| **Set It and Forget It**: a tool you'd actually keep running | it has run on its own since 2026-11-12 (on two chains since 2026-11-13), a clock tick about every 3 hours; November's statement goes on-chain at the first tick of December and its tax reserve is released after the 20th, with nobody pressing anything ([live statement](https://setaside.andrifullstackdev.workers.dev/)) |
+| **Set It and Forget It**: a clear personal purpose | my own income: hackathon prizes in crypto, and Brazil's monthly *carnê-leão*, whose money I must not spend first ([the problem](#the-problem)) |
+| **Set It and Forget It**: a creative take on event-driven logic | three kinds of events and no server: token transfers into an Inbox split the money, the Inbox's own events confirm it, and the network's clock closes months, releases the tax and splits a payment the contract missed ([live, 3 h later](#when-the-reactive-contract-runs-out-of-lreact)) |
+| **Execution**: reactive transactions and callbacks on-chain | every payment is a loop of four transactions across Base Sepolia or Ethereum Sepolia and Lasna, each listed on the page; [the first payments](#the-first-payments-end-to-end) with their hashes, and `tools/pay.py` pays one from a terminal and prints its split |
+| **Integration**: the reactive contract does real work | it holds the rules and the books of every chain, decides each split, closes and releases the months by the clock, and retries what a callback lost; the Inbox only carries out its callbacks ([why a reactive contract](#why-this-needs-a-reactive-contract)) |
+| **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the accountant gets the month in reais at the Central Bank's PTAX rate, with a CSV |
+| **Craft**: readable code, a working demo, docs to follow | 53 Foundry tests and 5 invariants on both chains, 188 of 190 mutants killed (2 equivalent), CI on every push; `tools/check.py` rebuilds the books from public data ([check them yourself](#check-the-books-yourself)), and the page lets anyone [try it](#try-it) with test dollars |
 
 ## The problem
 
