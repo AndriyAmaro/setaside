@@ -252,6 +252,17 @@ on the first tick after 2026-12-20 00:00 UTC.
 The test dollar has a faucet on both chains: call `faucet()` on `TestUSDC` (100 tUSDC a day per address), send 10
 tUSDC or more to that chain's Inbox, and the split lands seconds later (usually in the next block on Ethereum Sepolia); the
 statement page shows it within five minutes. On Base Sepolia the page itself walks you through it with your wallet.
+From a terminal, with Foundry's `cast` and a testnet key that holds some tUSDC:
+
+```bash
+ETH_PRIVATE_KEY=0x... python3 tools/pay.py base 20     # pays the Inbox, then prints the split when it lands
+```
+
+```
+paid 20 tUSDC into the Inbox on Base Sepolia: block 59219318, 0xaecbc9eb…
+waiting for the reactive contract on Reactive Lasna to split it...
+split in block 59219327, 9 blocks later (about 1.8 s): 5.5 tUSDC tax locked, 4 saved, 10.5 to spend
+```
 
 ## What it costs
 
@@ -314,7 +325,7 @@ script/deploy.sh                               # your own, on both chains: needs
 | `src/TestUSDC.sol` | the test dollar used on testnet, with a daily faucet |
 | `test/` | Foundry tests (one chain and two), the invariants and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
-| `tools/check.py`, `tools/mutate.py` | the books from public chain data; mutation testing |
+| `tools/check.py`, `tools/pay.py`, `tools/mutate.py` | the books from public chain data; a payment from a terminal, with its split; mutation testing |
 | `deployments/` | public addresses |
 | `docs/img/` | screenshots of the statement page |
 
