@@ -20,6 +20,8 @@
 [When lREACT runs out](#when-the-reactive-contract-runs-out-of-lreact) &nbsp;|&nbsp;
 [Check the books](#check-the-books-yourself)
 
+*Brazil taxes monthly income received in foreign currency (the carne-leao); 27.5% is the top bracket, locked as a flat reserve so it always covers the bill.*
+
 </div>
 
 <br>
