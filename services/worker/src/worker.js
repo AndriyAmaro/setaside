@@ -3,10 +3,12 @@
 //   - indexes the loop's events on every chain with an Inbox and on Lasna into a journal (a Durable Object);
 //   - prices each payment in reais for the accountant (dollar price at the time, the Central Bank's PTAX);
 //   - keeps the paying contracts funded (the reactive contract in lREACT, each Inbox in its chain's ETH) every 30 minutes.
-// GET / is the statement page, GET /api/statement its data, GET /statement/<yyyymm>.csv a month for the accountant.
+// GET / is the statement page, GET /api/statement its data, GET /statement/<yyyymm>.csv a month for the accountant;
+// POST /api/demo-pay pays a small test payment into the Inbox for a visitor without a wallet (src/demo.js).
 import { DurableObject } from "cloudflare:workers";
-import { createPublicClient, createWalletClient, defineChain, http, parseAbi, parseEther, toHex } from "viem";
+import { createPublicClient, createWalletClient, defineChain, http, parseAbi, parseAbiItem, parseEther, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { DEMO, demoSlot, splitOf } from "./demo.js";
 import { buildStatement, decodeRow, previousMonth, statementCsv } from "./statement.js";
 import PAGE from "./page.html";
 
@@ -53,6 +55,12 @@ export class Journal extends DurableObject {
   }
   rows() {
     return this.sql.exec("SELECT json FROM rows").toArray().map((r) => JSON.parse(r.json));
+  }
+  // check and take a demo slot in one call, so two visitors at once cannot both pass the limit
+  claimDemo(nowS) {
+    const slot = demoSlot(JSON.parse(this.get("demo") ?? "{}"), nowS);
+    if (slot.ok) this.put("demo", JSON.stringify(slot.state));
+    return slot;
   }
 }
 
@@ -246,7 +254,8 @@ async function record(env, when) {
       desks: desks.map((d) => ({ key: d.key, chainId: d.chainId, label: d.label, explorer: d.explorer, inbox: d.inbox, reserve: d.reserve, testUsdc: d.testUsdc })),
     },
     // the test dollar has a faucet, so visitors can pay that chain's Inbox from their own wallet
-    tryIt: env.FAUCET === "true" && tryDesk ? { key: tryDesk.key, chainId: tryDesk.chainId, label: tryDesk.label, rpc: tryDesk.rpc, explorer: tryDesk.explorer, inbox: tryDesk.inbox, testUsdc: tryDesk.testUsdc, blockS: tryDesk.blockS } : null,
+    tryIt: env.FAUCET === "true" && tryDesk ? { key: tryDesk.key, chainId: tryDesk.chainId, label: tryDesk.label, rpc: tryDesk.rpc, explorer: tryDesk.explorer, inbox: tryDesk.inbox, testUsdc: tryDesk.testUsdc, blockS: tryDesk.blockS,
+      demo: env.DEMO_PAY === "true" && Boolean(env.FUNDER_KEY) } : null,
     money: {
       reactiveLreact: ether(f.reactive), reactiveDebt: ether(f.reactiveDebt), walletLreact: ether(f.lasnaWallet),
       inboxes: Object.fromEntries(desks.map((d) => [d.key, { label: d.label, eth: ether(f.inboxes[d.key].inbox), debt: ether(f.inboxes[d.key].debt), walletEth: ether(f.inboxes[d.key].wallet) }])),
@@ -254,6 +263,45 @@ async function record(env, when) {
   };
   await journal.put("snapshot", JSON.stringify(snapshot));
   if (c.lasnaWallet && when.getUTCMinutes() % 30 === 5) await keepFunded(env, desks, c, f);
+}
+
+const JSON_HEADERS = { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-cache" };
+const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+const TOKEN_ABI = parseAbi(["function balanceOf(address) view returns (uint256)", "function faucet()", "function transfer(address, uint256) returns (bool)"]);
+const SET_ASIDE_EVENT = parseAbiItem("event SetAside(bytes32 indexed incomeId, address indexed token, uint256 indexed month, address payer, uint256 amount, uint256 tax, uint256 saved, uint256 spent)");
+
+/** POST /api/demo-pay: the funding wallet pays DEMO.units test dollars into the try-it Inbox, then waits for the split. */
+async function demoPay(env) {
+  const desk = desksOf(env).find((d) => d.tryIt);
+  if (env.DEMO_PAY !== "true" || !env.FUNDER_KEY || !desk) return reply({ error: "the demo payment is off" }, 404);
+  const slot = await journalOf(env).claimDemo(Math.floor(Date.now() / 1000));
+  if (!slot.ok) return reply({ error: `One demo payment a minute and ten a day: try again in ${slot.retryAfter} s.`, retryAfter: slot.retryAfter }, 429);
+  const { client, logs, wallet } = clients(env, [desk]).on[desk.key];
+  const payer = wallet.account.address;
+  const send = async (functionName, args = []) => {
+    const hash = await wallet.writeContract({ address: desk.testUsdc, abi: TOKEN_ABI, functionName, args });
+    const receipt = await client.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
+    return { hash, block: Number(receipt.blockNumber) };
+  };
+  const usd = (units) => Number(units) / 1e6; // the test dollar has 6 decimals
+  try {
+    const held = await client.readContract({ address: desk.testUsdc, abi: TOKEN_ABI, functionName: "balanceOf", args: [payer] });
+    if (held < DEMO.units) await send("faucet");
+    const paid = await send("transfer", [desk.inbox, DEMO.units]);
+    for (let i = 0; i < 25; i++) { // a split lands about 2 s after the payment on Base Sepolia
+      const found = splitOf(await logs.getLogs({ address: desk.inbox, event: SET_ASIDE_EVENT, args: { token: desk.testUsdc }, fromBlock: BigInt(paid.block) }), payer, DEMO.units);
+      if (found) {
+        const { tax, saved, spent } = found.args;
+        return reply({ payer, paid, split: { hash: found.transactionHash, block: Number(found.blockNumber), tax: usd(tax), saved: usd(saved), spent: usd(spent) } });
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return reply({ payer, paid, split: null });
+  } catch (err) {
+    console.error(`demo payment failed: ${err.shortMessage ?? err.message}`);
+    return reply({ error: `The demo payment failed: ${err.shortMessage ?? err.message}` }, 502);
+  }
 }
 
 const PAGE_HEADERS = {
@@ -276,13 +324,13 @@ export default {
     await record(env, new Date(event.scheduledTime));
   },
   async fetch(request, env) {
-    if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
     const { pathname } = new URL(request.url);
+    if (pathname === "/api/demo-pay") return request.method === "POST" ? demoPay(env) : new Response("POST only", { status: 405 });
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
     if (pathname === "/") return new Response(PAGE, { headers: PAGE_HEADERS });
-    const json = { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-cache" };
     const body = await snapshotOf(env);
-    if (!body) return new Response(JSON.stringify({ error: "no snapshot yet: the Worker writes one every 5 minutes" }), { status: 503, headers: json });
-    if (pathname === "/api/statement") return new Response(body, { headers: json });
+    if (!body) return reply({ error: "no snapshot yet: the Worker writes one every 5 minutes" }, 503);
+    if (pathname === "/api/statement") return new Response(body, { headers: JSON_HEADERS });
     const csv = pathname.match(/^\/statement\/(\d{6})\.csv$/);
     if (csv) {
       return new Response(statementCsv(JSON.parse(body), Number(csv[1])), {

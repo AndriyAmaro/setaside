@@ -108,9 +108,14 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
   </header>
 
   <section aria-labelledby="try-title" id="try" hidden>
-    <h2 id="try-title">Try it with your own wallet</h2>
+    <h2 id="try-title">Try it</h2>
+    <div class="card" id="try-demo-box" hidden>
+      <p><strong>No wallet needed.</strong> The Worker's funding wallet pays 10 test dollars into the Inbox on Base Sepolia for you, and this box shows the reactive contract's split when it lands, about two seconds later. One a minute, ten a day.</p>
+      <div class="try-steps"><button type="button" id="try-demo">Pay 10 tUSDC for me</button></div>
+      <p class="small" id="demo-status" aria-live="polite"></p>
+    </div>
     <div class="card">
-      <p>Take 100 test dollars from the faucet and pay them to the Inbox on Base Sepolia. The reactive contract splits the payment seconds later, and this box finds the split on-chain as soon as it lands. You need a browser wallet on Base Sepolia with a little test ETH for gas.</p>
+      <p><strong>With your own wallet.</strong> Take 100 test dollars from the faucet and pay them to the Inbox on Base Sepolia. The reactive contract splits the payment seconds later, and this box finds the split on-chain as soon as it lands. You need a browser wallet on Base Sepolia with a little test ETH for gas.</p>
       <div class="try-steps">
         <button type="button" id="try-connect">Connect wallet</button>
         <button type="button" id="try-faucet" disabled>Get 100 tUSDC</button>
@@ -296,6 +301,7 @@ async function load() {
     for (const d of data.contracts.desks) { EXPLORER[d.key] = d.explorer; LABEL[d.key] = d.label; }
     if (first) renderInboxes();
     document.getElementById("try").hidden = !data.tryIt;
+    document.getElementById("try-demo-box").hidden = !data.tryIt?.demo;
     renderFresh(); renderMonths(); renderPayments(); renderAlone();
     if (first || !document.querySelector(".bar")) renderLast();
   } catch (err) {
@@ -367,6 +373,15 @@ async function findSplit(fromBlock) {
   return null;
 }
 
+/** The split of a payment, as the try-it boxes show it. */
+function splitLine(paid, split) {
+  const blocks = split.block - paid.block;
+  return [el("strong", {}, `Split ${blocks} blocks (${(blocks * data.tryIt.blockS).toFixed(1)} s) after the payment`),
+    `: ${num(split.tax)} tUSDC locked as tax, ${num(split.saved)} saved, ${num(split.spent)} to spend. `,
+    tx(data.tryIt.key, paid.hash, "payment"), ", ", tx(data.tryIt.key, split.hash, "split"),
+    ". The statement below shows it within five minutes."];
+}
+
 async function pay() {
   try {
     const amount = (100n * 10n ** 6n).toString(16);
@@ -375,19 +390,35 @@ async function pay() {
     const split = await findSplit(paid.block);
     if (!split) { say("Paid, but no split within 90 seconds. ", tx(data.tryIt.key, paid.hash, "Your payment"), " A clock tick reconciles it, one or two ticks from now (up to about 6 hours)."); return; }
     const w = (i) => Number(BigInt("0x" + split.data.slice(2 + 64 * i, 66 + 64 * i))) / 1e6;
-    const blocks = parseInt(split.blockNumber, 16) - paid.block;
-    say(el("strong", {}, `Split ${blocks} blocks (${(blocks * data.tryIt.blockS).toFixed(1)} s) after your payment`),
-      `: ${num(w(2))} tUSDC locked as tax, ${num(w(3))} saved, ${num(w(4))} to spend. `,
-      tx(data.tryIt.key, paid.hash, "payment"), ", ", tx(data.tryIt.key, split.transactionHash, "split"),
-      ". The statement below shows it within five minutes.");
+    say(...splitLine(paid, { block: parseInt(split.blockNumber, 16), hash: split.transactionHash, tax: w(2), saved: w(3), spent: w(4) }));
   } catch (err) {
     say(walletError(err));
+  }
+}
+
+// ---------------------------------------------------------------- try it without a wallet: the Worker pays
+async function demoPay() {
+  const button = document.getElementById("try-demo");
+  const show = (...kids) => document.getElementById("demo-status").replaceChildren(...kids);
+  button.disabled = true;
+  show("Paying 10 tUSDC into the Inbox, then waiting for the reactive contract on Lasna to split it…");
+  try {
+    const res = await fetch("/api/demo-pay", { method: "POST" });
+    const r = await res.json();
+    if (!res.ok) { show(r.error ?? `The demo payment failed (HTTP ${res.status}).`); return; }
+    if (!r.split) { show("Paid, but no split within 25 seconds. ", tx(data.tryIt.key, r.paid.hash, "The payment"), " The statement below shows the split when it lands."); return; }
+    show(...splitLine(r.paid, r.split));
+  } catch (err) {
+    show(`The demo payment failed: ${err.message}`);
+  } finally {
+    button.disabled = false;
   }
 }
 
 document.getElementById("try-connect").addEventListener("click", connect);
 document.getElementById("try-faucet").addEventListener("click", faucet);
 document.getElementById("try-pay").addEventListener("click", pay);
+document.getElementById("try-demo").addEventListener("click", demoPay);
 
 load();
 setInterval(load, 60000);
