@@ -3,6 +3,7 @@
 
   ETH_PRIVATE_KEY=0x... python3 tools/pay.py base 20      pay 20 tUSDC into the Inbox on Base Sepolia
   ETH_PRIVATE_KEY=0x... python3 tools/pay.py sepolia 10   the same on Ethereum Sepolia
+  DEPLOYMENT=demo-fast ETH_PRIVATE_KEY=0x... python3 tools/pay.py base 20   the 4-hour-month demo
 
 The wallet needs tUSDC (the test token's public `faucet()` gives 100 a day to each address) and a little
 test ETH for gas. The key is read from the environment and handed to `cast`, never printed. Needs
@@ -16,7 +17,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-DEP = json.loads((Path(__file__).resolve().parent.parent / "deployments/v3.json").read_text())
+# DEPLOYMENT=demo-fast pays the 4-hour-month demo instead of the live deployment
+DEP = json.loads((Path(__file__).resolve().parent.parent / f"deployments/{os.environ.get('DEPLOYMENT', 'v3')}.json").read_text())
 CHAINS = {
     "base": {"key": "base_sepolia", "label": "Base Sepolia", "rpc": "https://sepolia.base.org",
              "logs": "https://base-sepolia-rpc.publicnode.com", "block_s": 0.2, "gas": []},
