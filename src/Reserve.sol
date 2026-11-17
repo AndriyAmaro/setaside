@@ -37,7 +37,8 @@ contract Reserve {
         taxTo = taxTo_;
     }
 
-    function dueAt(uint256 month) public pure returns (uint256) {
+    /// @notice When `month`'s tax may leave: 00:00 UTC on the 20th of the next month (a demo calendar overrides it).
+    function dueAt(uint256 month) public pure virtual returns (uint256) {
         return Calendar.at(Calendar.next(month), DUE_DAY);
     }
 

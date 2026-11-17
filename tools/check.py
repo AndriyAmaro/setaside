@@ -12,7 +12,8 @@ Ethereum Sepolia) from public RPCs and checks, chain by chain:
   4. every payment into the Inbox was split (matched by the id the reactive contract computes), skipped and
      reported, or covered by a later-tick split; a payment younger than one clock tick may still be on its way.
 
-Standard library only, no key.  python3 tools/check.py [--deployment v3]  (or base_sepolia-v2, a one-chain one)
+Standard library only, no key.  python3 tools/check.py [--deployment v3]  (or base_sepolia-v2, a one-chain one,
+or demo-fast, the 4-hour-month demo, whose due dates come from the calendar it names)
 Exit code 1 if any check fails.
 """
 import argparse
@@ -143,7 +144,14 @@ def block_time(block: int) -> int:
     return _times[block]
 
 
+# A demo deployment (src/demo/FastMonths.sol) names its calendar: months of `month_seconds`, each due `due_offset`
+# seconds into the next one. main() sets it; the civil calendar (yyyymm, due on the 20th) otherwise.
+FAST = None
+
+
 def due_at(month: int) -> int:
+    if FAST:
+        return (month + 1) * FAST["month_seconds"] + FAST["due_offset"]
     y, m = divmod(month, 100)
     y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return int(datetime(y, m, 20, tzinfo=timezone.utc).timestamp())
@@ -161,6 +169,8 @@ def main() -> int:
     ap.add_argument("--deployment", default="v3")
     args = ap.parse_args()
     dep = json.loads((ROOT / f"deployments/{args.deployment}.json").read_text())
+    global FAST
+    FAST = dep.get("calendar") if dep.get("calendar", {}).get("month_seconds") else None
     chains = dep["chains"] if "chains" in dep else {dep["chain"]: dep}  # v3 has a desk per chain; older ones one chain
     failures: list[str] = []
 

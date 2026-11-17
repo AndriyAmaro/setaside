@@ -68,9 +68,19 @@ contract Inbox is AbstractCallback {
     {
         if (spendTo_ == address(0) || savingsTo_ == address(0)) revert ZeroAddress();
         owner = msg.sender;
-        reserve = new Reserve(taxTo_);
+        reserve = _newReserve(taxTo_);
         spendTo = spendTo_;
         savingsTo = savingsTo_;
+    }
+
+    /// @dev The month a split is booked in: yyyymm on the civil calendar (a demo calendar overrides it).
+    function _monthOf(uint256 timestamp) internal pure virtual returns (uint256) {
+        return Calendar.monthOf(timestamp);
+    }
+
+    /// @dev The Reserve that holds this Inbox's tax (a demo calendar brings its own).
+    function _newReserve(address taxTo_) internal virtual returns (Reserve) {
+        return new Reserve(taxTo_);
     }
 
     modifier onlyOwner() {
@@ -122,7 +132,7 @@ contract Inbox is AbstractCallback {
         returns (uint256 month, uint256 tax, uint256 saved, uint256 spent)
     {
         if (msg.sender != address(this)) revert NotSelf();
-        month = Calendar.monthOf(block.timestamp);
+        month = _monthOf(block.timestamp);
         tax = amount * taxBps / 10_000;
         saved = amount * saveBps / 10_000;
         spent = amount - tax - saved;

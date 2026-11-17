@@ -107,7 +107,7 @@ contract SetAsideReactive is AbstractReactive {
         _checkGas(callbackGas_);
         desk.inbox = inbox_;
         desk.callbackGas = callbackGas_;
-        desk.lastClosed = Calendar.previous(Calendar.monthOf(block.timestamp));
+        desk.lastClosed = _previous(_monthOf(block.timestamp));
         _chains.push(chainId_);
         uint256[5] memory topics =
             [RECEIVED_ETH_TOPIC, SET_ASIDE_TOPIC, MONTH_CLOSED_TOPIC, MONTH_RELEASED_TOPIC, RELEASE_REFUSED_TOPIC];
@@ -169,8 +169,17 @@ contract SetAsideReactive is AbstractReactive {
         return _desks[chainId_].pending;
     }
 
-    function dueAt(uint256 month) public pure returns (uint256) {
+    function dueAt(uint256 month) public pure virtual returns (uint256) {
         return Calendar.at(Calendar.next(month), DUE_DAY);
+    }
+
+    /// @dev Months on the civil calendar, as yyyymm; a demo calendar overrides these two and `dueAt`.
+    function _monthOf(uint256 timestamp) internal pure virtual returns (uint256) {
+        return Calendar.monthOf(timestamp);
+    }
+
+    function _previous(uint256 month) internal pure virtual returns (uint256) {
+        return Calendar.previous(month);
     }
 
     function react(LogRecord calldata log_) external onlySystem {
@@ -233,8 +242,8 @@ contract SetAsideReactive is AbstractReactive {
 
     /// @dev Asks again on every tick until the Inbox confirms, so a lost callback costs one tick, never a month.
     function _onTick() internal {
-        uint256 current = Calendar.monthOf(block.timestamp);
-        uint256 last = Calendar.previous(current);
+        uint256 current = _monthOf(block.timestamp);
+        uint256 last = _previous(current);
         uint256 pending;
         for (uint256 c; c < _chains.length; ++c) {
             uint256 chainId_ = _chains[c];
