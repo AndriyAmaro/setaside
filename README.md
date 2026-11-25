@@ -29,11 +29,12 @@
 <table>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
+  <tr><td align="right"><b>4&nbsp;h</b></td><td>months on a demo calendar that runs the same contracts: a payment split, its month closed with the statement on-chain, and its tax released to the tax address, <a href="#the-whole-month-live-in-four-hours">live on 2026-11-17</a></td></tr>
   <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
   <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
   <tr><td align="right"><b>1.5&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8.5 blocks over 8 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
-  <tr><td align="right"><b>3&nbsp;/&nbsp;3</b></td><td>checks of the books that have data pass on both chains in <code>tools/check.py</code>, from public chain data only; the fourth, on releases, starts with the first release after December 20</td></tr>
+  <tr><td align="right"><b>4&nbsp;/&nbsp;4</b></td><td>checks of the books pass in <code>tools/check.py</code>, from public chain data only: three on both live chains, and the release check on the four-hour-month demo (the live chains' first release comes after December 20)</td></tr>
 </table>
 
 <p align="center">
@@ -51,7 +52,7 @@
 | **Set It and Forget It**: a tool you'd actually keep running | it has run on its own since 2026-11-12 (on two chains since 2026-11-13), a clock tick about every 3 hours; November's statement goes on-chain at the first tick of December and its tax reserve is released after the 20th, with nobody pressing anything ([live statement](https://setaside.andrifullstackdev.workers.dev/)) |
 | **Set It and Forget It**: a clear personal purpose | my own income: hackathon prizes in crypto, and Brazil's monthly *carnê-leão*, whose money I must not spend first ([the problem](#the-problem)) |
 | **Set It and Forget It**: a creative take on event-driven logic | three kinds of events and no server: token transfers into an Inbox split the money, the Inbox's own events confirm it, and the network's clock closes months, releases the tax and splits a payment the contract missed ([live, 3 h later](#when-the-reactive-contract-runs-out-of-lreact)) |
-| **Set It and Forget It**: the month close and the release, not run live yet | the first close is the first tick of December and the first release the first tick after December 20; until then tests drive both to the second (`test_a_due_month_is_released_at_the_first_second_of_the_20th`, `test_the_clock_closes_and_releases_every_chain`) |
+| **Set It and Forget It**: the month close and the release, by the clock alone | live on a four-hour-month demo of the same contracts: the clock closed the month with its statement on-chain and released its tax to the tax address ([the whole month in four hours](#the-whole-month-live-in-four-hours)); on the real calendar the first close is the first tick of December and the first release the first tick after December 20, and tests drive both to the second (`test_a_due_month_is_released_at_the_first_second_of_the_20th`, `test_the_clock_closes_and_releases_every_chain`) |
 | **Execution**: reactive transactions and callbacks on-chain | every payment is a loop of four transactions across Base Sepolia or Ethereum Sepolia and Lasna, each listed on the page; [the first payments](#the-first-payments-end-to-end) with their hashes, and `tools/pay.py` pays one from a terminal and prints its split |
 | **Integration**: the reactive contract does real work | it holds the rules and the books of every chain, decides each split, closes and releases the months by the clock, and retries what a callback lost; the Inbox only carries out its callbacks ([why a reactive contract](#why-this-needs-a-reactive-contract)) |
 | **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the accountant gets the month in reais at the Central Bank's PTAX rate, with a CSV |
@@ -118,10 +119,41 @@ contract on Lasna split both, each with a callback to its own chain:
 </picture>
 </p>
 
-Four more payments of 10 tUSDC on each chain followed, one at a time, then a sixth on Base Sepolia (20 tUSDC from a terminal with `tools/pay.py` on 2026-11-15) and two more on 2026-11-16 from the demo button test: the eight direct splits on Base Sepolia took 15, 9, 8, 8, 5, 9, 9 and 8 blocks (median 8.5 blocks, 1.5 s); on Ethereum Sepolia 1, 1, 1 and 2 blocks. All are on the [live statement](https://setaside.andrifullstackdev.workers.dev/), with their transactions.
+Four more payments of 10 tUSDC on each chain followed, one at a time, then a sixth on Base Sepolia (20 tUSDC from a terminal with `tools/pay.py` on 2026-11-15) and two more on 2026-11-16 from the demo button test: the eight direct splits on Base Sepolia took 15, 9, 8, 8, 5, 9, 9 and 8 blocks (median 8.5 blocks, 1.5 s); the five on Ethereum Sepolia took 1, 1, 1, 1 and 2 blocks. All are on the [live statement](https://setaside.andrifullstackdev.workers.dev/), with their transactions.
 
 Earlier one-chain deployments did the same on Base Sepolia: v2 split 40 tUSDC 6 blocks (1.2 s) after it landed, v1
 split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a second after it landed.
+
+## The whole month, live in four hours
+
+A real month takes 50 days to show its payoff: November's statement goes on-chain on December 1 and its tax leaves
+after December 20. So the same contracts also ran on a calendar of four-hour months, deployed apart and labeled as a
+demo ([`deployments/demo-fast.json`](deployments/demo-fast.json)). [`src/demo/FastMonths.sol`](src/demo/FastMonths.sol)
+overrides only the calendar: a month lasts four hours, and its tax is due 2 h 32 min into the next one, the place of
+the 20th in a 30-day month. The split, the clock, the close, the statement and the release are the production code.
+
+On 2026-11-17 on Base Sepolia, with nobody touching anything after the payment (Lasna's clock runs about a second
+ahead):
+
+| Chain | Block | Time (UTC) | Step | Transaction |
+|:--|--:|--:|:--|:--|
+| Base Sepolia | 59957927 | 11:04:14 | 20 tUSDC land in the demo Inbox, in month 124646 (08:00 to 12:00) | [`0xa2c7301d…`](https://sepolia.basescan.org/tx/0xa2c7301dce7071db764d28cbcba188a39122f839fde0e9c7ba174888121b50dc) |
+| Reactive Lasna | 8565709 | 11:04:13 | reactive contract applies the rule: split requested | [`0xff57d161…`](https://lasna.reactscan.net/tx/0xff57d16170d72e0728ae74b1833060a1bb55e41409710250389fb765759ca08f) |
+| Base Sepolia | 59957934 | 11:04:15 | Inbox splits, 7 blocks later: 5.5 locked, 4 saved, 10.5 to spend | [`0xb1aaba65…`](https://sepolia.basescan.org/tx/0xb1aaba65d227409e928427685743ce8a2d938cfef4f429ff6c69bd317e9f213e) |
+| Reactive Lasna | 8570001 | 12:20:33 | first clock tick after the month ends: close month 124646 | [`0x94f09294…`](https://lasna.reactscan.net/tx/0x94f092944c55b447571601728d9b210980717d0190ef9f161ae37b79c667bb34) |
+| Base Sepolia | 59980838 | 12:20:36 | the month's statement goes on-chain (`StatementLine`, `MonthClosed`) | [`0xef91131e…`](https://sepolia.basescan.org/tx/0xef91131e7dc8d17248631c8e5885a8ce69c39db66b59f462130583cb5a81e491) |
+| Reactive Lasna | 8580001 | 15:18:19 | first clock tick after the tax was due at 14:32: release month 124646 | [`0x025dfc6d…`](https://lasna.reactscan.net/tx/0x025dfc6d096a6998558571c3ff1fae0f4faa4a102cec5194ece663c6c984712b) |
+| Base Sepolia | 60034171 | 15:18:23 | the Reserve pays the 5.5 tUSDC to the tax address (`Released`, `MonthReleased`) | [`0xf9c32ad7…`](https://sepolia.basescan.org/tx/0xf9c32ad77c7df3e7d5e154ea04b5a3c5e67edef248329759580e86b76000b750) |
+
+`python3 tools/check.py --deployment demo-fast` then passes all four checks, the release check with data:
+
+```
+3. Releases came on or after the due date and paid only the tax address
+ok    124646 released 5500000 at 2026-11-17 15:18 UTC (due 2026-11-17) to 0x53f4221c445f002ff9475a43fef74d208a0c15a9
+```
+
+The demo was switched off after the proof and its lREACT withdrawn. The two-chain deployment below is the one that
+keeps running, and its first real close and release come in December.
 
 ## Why this needs a reactive contract
 
@@ -266,8 +298,8 @@ all checks passed
 ```
 
 Standard library only, no key (it carries its own Keccak-256, checked against Foundry's `cast`). Check 3 (the
-Reserve paid only the tax address, and only after the due date) has nothing to check until the first release:
-November's statement goes on-chain on the first clock tick of 2026-12-01 (UTC), and November's reserve is released
+Reserve paid only the tax address, and only after the due date) passed on the [four-hour-month demo](#the-whole-month-live-in-four-hours)
+and has nothing to check on the live chains until their first release: November's statement goes on-chain on the first clock tick of 2026-12-01 (UTC), and November's reserve is released
 on the first tick after 2026-12-20 00:00 UTC.
 
 ## Try it
@@ -347,6 +379,7 @@ payments and the pause) and [v0](deployments/base_sepolia-v0.json) (the callback
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
 forge test                                     # 56 tests and 5 invariants, on one chain and on two
 python3 tools/check.py                         # the books on both chains, from public chain data
+python3 tools/check.py --deployment demo-fast  # the four-hour-month demo, its release included
 (cd services/worker && npm ci && npm test)     # the statement: the first live payments on both chains
 script/deploy.sh                               # your own, on both chains: needs a testnet key file (never printed)
 ```
@@ -360,6 +393,7 @@ script/deploy.sh                               # your own, on both chains: needs
 | `src/Reserve.sol` | the tax reserve: no owner, locked until due, pays only the tax address |
 | `src/Calendar.sol` | months and due dates in UTC |
 | `src/TestUSDC.sol` | the test dollar used on testnet, with a daily faucet |
+| `src/demo/FastMonths.sol` | the demo calendar: four-hour months over the same contracts |
 | `test/` | Foundry tests (one chain and two), the invariants and the loop simulator |
 | `services/worker/` | the statement page, the CSV and the funding monitor |
 | `tools/check.py`, `tools/pay.py`, `tools/mutate.py` | the books from public chain data; a payment from a terminal, with its split; mutation testing |
