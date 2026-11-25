@@ -10,7 +10,8 @@ Ethereum Sepolia) from public RPCs and checks, chain by chain:
   3. every release happened on or after the month's due date (the 20th of the next month, 00:00 UTC) by the
      block's own clock, and paid only the tax address;
   4. every payment into the Inbox was split (matched by the id the reactive contract computes), skipped and
-     reported, or covered by a later-tick split; a payment younger than one clock tick may still be on its way.
+     reported, covered by a later-tick split of the same token, or left alone as dust by the rule; a payment
+     younger than one clock tick may still be on its way.
 
 Standard library only, no key.  python3 tools/check.py [--deployment v3]  (or base_sepolia-v2, a one-chain one,
 or demo-fast, the 4-hour-month demo, whose due dates come from the calendar it names)
@@ -45,6 +46,9 @@ TOPIC = {
 }
 ETH = "0x" + "0" * 40
 NO_PAYER = ETH  # a later-tick split (Inbox.reconcile) has no payer
+# shortcut: the dust thresholds script/deploy.sh sets with setRule on Lasna; read RuleSet there if a rule changes
+DUST = {"tUSDC": 10_000_000, "ETH": 10 ** 15}
+DECIMALS = {"tUSDC": 6, "ETH": 18}
 
 
 # ---------------------------------------------------------------- Keccak-256 (hashlib's sha3_256 is NIST SHA-3)
@@ -240,17 +244,21 @@ def check_chain(c: dict, dep: dict, check) -> None:
     if not releases:
         print("      no release yet (the first is due on the 20th of the month after the first split)")
 
-    print("4. Every payment into the Inbox was split, refused and reported, or covered later")
+    print("4. Every payment into the Inbox was split, refused and reported, covered later, or left as dust")
     split_ids = {lg["topics"][1] for lg in splits}
     skipped_ids = {lg["topics"][1] for lg in inbox_logs if lg["topics"][0] == TOPIC["SplitSkipped"]}
-    later = [block_time(int(lg["blockNumber"], 16)) for lg in splits if addr(words(lg["data"])[0]) == NO_PAYER]
+    later = [(addr(lg["topics"][2]), block_time(int(lg["blockNumber"], 16)))
+             for lg in splits if addr(words(lg["data"])[0]) == NO_PAYER]
     now = block_time(int(rpc("eth_blockNumber", []), 16))
-    payments = [(lg, "tUSDC") for lg in usdc_in] + [(lg, "ETH") for lg in inbox_logs if lg["topics"][0] == TOPIC["ReceivedEth"]]
-    for lg, symbol in payments:
+    payments = [(lg, "tUSDC", usdc) for lg in usdc_in] + \
+        [(lg, "ETH", ETH) for lg in inbox_logs if lg["topics"][0] == TOPIC["ReceivedEth"]]
+    for lg, symbol, token in payments:
         pid = income_id(chain_id, lg["transactionHash"], int(lg["logIndex"], 16))
         when = block_time(int(lg["blockNumber"], 16))
         state = "split" if pid in split_ids else "refused and reported" if pid in skipped_ids \
-            else "covered by a later-tick split" if any(t >= when for t in later) \
+            else f"dust, left by the rule (under {DUST[symbol] / 10 ** DECIMALS[symbol]:g} {symbol})" \
+            if words(lg["data"])[0] < DUST[symbol] \
+            else "covered by a later-tick split" if any(tk == token and t >= when for tk, t in later) \
             else "on its way (younger than a tick)" if now - when < TICK_S else None
         check(state is not None, f"{symbol} payment {lg['transactionHash'][:10]}… at {datetime.fromtimestamp(when, timezone.utc):%Y-%m-%d %H:%M} UTC: {state or 'NOT SPLIT'}")
 
