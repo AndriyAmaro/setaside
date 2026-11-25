@@ -39,71 +39,71 @@ killed    src/Inbox.sol:69 == to !=: if (spendTo_ == address(0) || savingsTo_ !=
 killed    src/Inbox.sol:69 || to &&: if (spendTo_ == address(0) && savingsTo_ == address(0)) revert ZeroAddress();
 killed    src/Inbox.sol:69 revert disabled: if (false) revert ZeroAddress();
 killed    src/Inbox.sol:69 condition negated: if (!(spendTo_ == address(0) || savingsTo_ == address(0))) revert ZeroAddress();
-killed    src/Inbox.sol:77 != to ==: if (msg.sender == owner) revert NotOwner();
-killed    src/Inbox.sol:77 revert disabled: if (false) revert NotOwner();
-killed    src/Inbox.sol:77 condition negated: if (!(msg.sender != owner)) revert NotOwner();
-killed    src/Inbox.sol:104 > to >=: : uint256(taxBps) + saveBps >= 10_000 ? SKIP_BAD_RULE
-killed    src/Inbox.sol:104 + to -: : uint256(taxBps) - saveBps > 10_000 ? SKIP_BAD_RULE
-killed    src/Inbox.sol:105 < to <=: : _available(token) <= amount ? SKIP_NOT_RECEIVED
-killed    src/Inbox.sol:107 == to !=: if (skip != 0) {
-killed    src/Inbox.sol:124 != to ==: if (msg.sender == address(this)) revert NotSelf();
-killed    src/Inbox.sol:124 revert disabled: if (false) revert NotSelf();
-killed    src/Inbox.sol:124 condition negated: if (!(msg.sender != address(this))) revert NotSelf();
-killed    src/Inbox.sol:128 - to +: spent = amount + tax - saved;
-killed    src/Inbox.sol:128 - to +: spent = amount - tax + saved;
-killed    src/Inbox.sol:129 > to >=: if (tax >= 0) {
-killed    src/Inbox.sol:130 == to !=: if (token != address(0)) {
-killed    src/Inbox.sol:140 == to !=: if (t.income != 0) _tokens[month].push(token);
-killed    src/Inbox.sol:159 < to <=: for (uint256 i; i <= tokens.length; ++i) {
-killed    src/Inbox.sol:161 == to !=: if (token != address(0)) continue; // the ETH balance is also gas money: ETH is never reconciled
-killed    src/Inbox.sol:161 condition negated: if (!(token == address(0))) continue; // the ETH balance is also gas money: ETH is never reconciled
-SURVIVED  src/Inbox.sol:163 < to <=: uint256 stale = balance <= seen[token] ? balance : seen[token];
-killed    src/Inbox.sol:164 <= to <: if (stale > 0 && stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] < 10_000) {
-killed    src/Inbox.sol:164 > to >=: if (stale >= 0 && stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
-killed    src/Inbox.sol:164 >= to >: if (stale > 0 && stale > minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
-killed    src/Inbox.sol:164 && to ||: if (stale > 0 || stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
-killed    src/Inbox.sol:164 && to ||: if (stale > 0 && stale >= minAmount[i] || uint256(taxBps[i]) + saveBps[i] <= 10_000) {
-killed    src/Inbox.sol:164 + to -: if (stale > 0 && stale >= minAmount[i] && uint256(taxBps[i]) - saveBps[i] <= 10_000) {
-killed    src/Inbox.sol:183 < to <=: for (uint256 i; i <= tokens.length; ++i) {
-killed    src/Inbox.sol:195 < to <=: if (block.timestamp <= due) {
-killed    src/Inbox.sol:205 == to !=: if (spendTo_ != address(0) || savingsTo_ == address(0)) revert ZeroAddress();
-killed    src/Inbox.sol:205 == to !=: if (spendTo_ == address(0) || savingsTo_ != address(0)) revert ZeroAddress();
-killed    src/Inbox.sol:205 || to &&: if (spendTo_ == address(0) && savingsTo_ == address(0)) revert ZeroAddress();
-killed    src/Inbox.sol:205 revert disabled: if (false) revert ZeroAddress();
-killed    src/Inbox.sol:205 condition negated: if (!(spendTo_ == address(0) || savingsTo_ == address(0))) revert ZeroAddress();
-killed    src/Inbox.sol:206 == to !=: if (spendTo_ != address(this) || savingsTo_ == address(this)) revert ZeroAddress(); // a split would loop
-killed    src/Inbox.sol:206 == to !=: if (spendTo_ == address(this) || savingsTo_ != address(this)) revert ZeroAddress(); // a split would loop
-killed    src/Inbox.sol:206 || to &&: if (spendTo_ == address(this) && savingsTo_ == address(this)) revert ZeroAddress(); // a split would loop
-killed    src/Inbox.sol:206 revert disabled: if (false) revert ZeroAddress(); // a split would loop
-killed    src/Inbox.sol:206 condition negated: if (!(spendTo_ == address(this) || savingsTo_ == address(this))) revert ZeroAddress(); // a split would loop
-killed    src/Inbox.sol:226 == to !=: return token != address(0) ? address(this).balance : IERC20(token).balanceOf(address(this));
-killed    src/Inbox.sol:230 == to !=: if (amount != 0) return;
-killed    src/Inbox.sol:230 condition negated: if (!(amount == 0)) return;
-killed    src/Inbox.sol:232 == to !=: if (token != address(0)) {
-killed    src/Inbox.sol:237 == to !=: ok = ok && (ret.length != 0 || abi.decode(ret, (bool)));
-killed    src/Inbox.sol:237 && to ||: ok = ok || (ret.length == 0 || abi.decode(ret, (bool)));
-killed    src/Inbox.sol:237 || to &&: ok = ok && (ret.length == 0 && abi.decode(ret, (bool)));
-killed    src/Inbox.sol:239 revert disabled: if (false) revert TransferFailed();
-killed    src/Inbox.sol:239 condition negated: if (!(!ok)) revert TransferFailed();
+killed    src/Inbox.sol:87 != to ==: if (msg.sender == owner) revert NotOwner();
+killed    src/Inbox.sol:87 revert disabled: if (false) revert NotOwner();
+killed    src/Inbox.sol:87 condition negated: if (!(msg.sender != owner)) revert NotOwner();
+killed    src/Inbox.sol:114 > to >=: : uint256(taxBps) + saveBps >= 10_000 ? SKIP_BAD_RULE
+killed    src/Inbox.sol:114 + to -: : uint256(taxBps) - saveBps > 10_000 ? SKIP_BAD_RULE
+killed    src/Inbox.sol:115 < to <=: : _available(token) <= amount ? SKIP_NOT_RECEIVED
+killed    src/Inbox.sol:117 == to !=: if (skip != 0) {
+killed    src/Inbox.sol:134 != to ==: if (msg.sender == address(this)) revert NotSelf();
+killed    src/Inbox.sol:134 revert disabled: if (false) revert NotSelf();
+killed    src/Inbox.sol:134 condition negated: if (!(msg.sender != address(this))) revert NotSelf();
+killed    src/Inbox.sol:138 - to +: spent = amount + tax - saved;
+killed    src/Inbox.sol:138 - to +: spent = amount - tax + saved;
+killed    src/Inbox.sol:139 > to >=: if (tax >= 0) {
+killed    src/Inbox.sol:140 == to !=: if (token != address(0)) {
+killed    src/Inbox.sol:150 == to !=: if (t.income != 0) _tokens[month].push(token);
+killed    src/Inbox.sol:169 < to <=: for (uint256 i; i <= tokens.length; ++i) {
+killed    src/Inbox.sol:171 == to !=: if (token != address(0)) continue; // the ETH balance is also gas money: ETH is never reconciled
+killed    src/Inbox.sol:171 condition negated: if (!(token == address(0))) continue; // the ETH balance is also gas money: ETH is never reconciled
+SURVIVED  src/Inbox.sol:173 < to <=: uint256 stale = balance <= seen[token] ? balance : seen[token];
+killed    src/Inbox.sol:174 <= to <: if (stale > 0 && stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] < 10_000) {
+killed    src/Inbox.sol:174 > to >=: if (stale >= 0 && stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
+killed    src/Inbox.sol:174 >= to >: if (stale > 0 && stale > minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
+killed    src/Inbox.sol:174 && to ||: if (stale > 0 || stale >= minAmount[i] && uint256(taxBps[i]) + saveBps[i] <= 10_000) {
+killed    src/Inbox.sol:174 && to ||: if (stale > 0 && stale >= minAmount[i] || uint256(taxBps[i]) + saveBps[i] <= 10_000) {
+killed    src/Inbox.sol:174 + to -: if (stale > 0 && stale >= minAmount[i] && uint256(taxBps[i]) - saveBps[i] <= 10_000) {
+killed    src/Inbox.sol:193 < to <=: for (uint256 i; i <= tokens.length; ++i) {
+killed    src/Inbox.sol:205 < to <=: if (block.timestamp <= due) {
+killed    src/Inbox.sol:215 == to !=: if (spendTo_ != address(0) || savingsTo_ == address(0)) revert ZeroAddress();
+killed    src/Inbox.sol:215 == to !=: if (spendTo_ == address(0) || savingsTo_ != address(0)) revert ZeroAddress();
+killed    src/Inbox.sol:215 || to &&: if (spendTo_ == address(0) && savingsTo_ == address(0)) revert ZeroAddress();
+killed    src/Inbox.sol:215 revert disabled: if (false) revert ZeroAddress();
+killed    src/Inbox.sol:215 condition negated: if (!(spendTo_ == address(0) || savingsTo_ == address(0))) revert ZeroAddress();
+killed    src/Inbox.sol:216 == to !=: if (spendTo_ != address(this) || savingsTo_ == address(this)) revert ZeroAddress(); // a split would loop
+killed    src/Inbox.sol:216 == to !=: if (spendTo_ == address(this) || savingsTo_ != address(this)) revert ZeroAddress(); // a split would loop
+killed    src/Inbox.sol:216 || to &&: if (spendTo_ == address(this) && savingsTo_ == address(this)) revert ZeroAddress(); // a split would loop
+killed    src/Inbox.sol:216 revert disabled: if (false) revert ZeroAddress(); // a split would loop
+killed    src/Inbox.sol:216 condition negated: if (!(spendTo_ == address(this) || savingsTo_ == address(this))) revert ZeroAddress(); // a split would loop
+killed    src/Inbox.sol:236 == to !=: return token != address(0) ? address(this).balance : IERC20(token).balanceOf(address(this));
+killed    src/Inbox.sol:240 == to !=: if (amount != 0) return;
+killed    src/Inbox.sol:240 condition negated: if (!(amount == 0)) return;
+killed    src/Inbox.sol:242 == to !=: if (token != address(0)) {
+killed    src/Inbox.sol:247 == to !=: ok = ok && (ret.length != 0 || abi.decode(ret, (bool)));
+killed    src/Inbox.sol:247 && to ||: ok = ok || (ret.length == 0 || abi.decode(ret, (bool)));
+killed    src/Inbox.sol:247 || to &&: ok = ok && (ret.length == 0 && abi.decode(ret, (bool)));
+killed    src/Inbox.sol:249 revert disabled: if (false) revert TransferFailed();
+killed    src/Inbox.sol:249 condition negated: if (!(!ok)) revert TransferFailed();
 killed    src/Reserve.sol:35 == to !=: if (taxTo_ != address(0)) revert ZeroAddress();
 killed    src/Reserve.sol:35 revert disabled: if (false) revert ZeroAddress();
 killed    src/Reserve.sol:35 condition negated: if (!(taxTo_ == address(0))) revert ZeroAddress();
-killed    src/Reserve.sol:50 != to ==: if (msg.sender == inbox) revert NotInbox();
-killed    src/Reserve.sol:50 revert disabled: if (false) revert NotInbox();
-killed    src/Reserve.sol:50 condition negated: if (!(msg.sender != inbox)) revert NotInbox();
-killed    src/Reserve.sol:51 == to !=: if (held[month][token] != 0) _tokens[month].push(token);
-killed    src/Reserve.sol:59 < to <=: if (block.timestamp <= due) revert NotDue(due);
-killed    src/Reserve.sol:59 revert disabled: if (false) revert NotDue(due);
-killed    src/Reserve.sol:59 condition negated: if (!(block.timestamp < due)) revert NotDue(due);
-killed    src/Reserve.sol:61 < to <=: for (uint256 i; i <= tokens.length; ++i) {
-killed    src/Reserve.sol:64 == to !=: if (amount != 0) continue;
-killed    src/Reserve.sol:64 condition negated: if (!(amount == 0)) continue;
-killed    src/Reserve.sol:74 == to !=: if (token != address(0)) {
-killed    src/Reserve.sol:79 == to !=: ok = ok && (ret.length != 0 || abi.decode(ret, (bool)));
-killed    src/Reserve.sol:79 && to ||: ok = ok || (ret.length == 0 || abi.decode(ret, (bool)));
-killed    src/Reserve.sol:79 || to &&: ok = ok && (ret.length == 0 && abi.decode(ret, (bool)));
-killed    src/Reserve.sol:81 revert disabled: if (false) revert TransferFailed();
-killed    src/Reserve.sol:81 condition negated: if (!(!ok)) revert TransferFailed();
+killed    src/Reserve.sol:51 != to ==: if (msg.sender == inbox) revert NotInbox();
+killed    src/Reserve.sol:51 revert disabled: if (false) revert NotInbox();
+killed    src/Reserve.sol:51 condition negated: if (!(msg.sender != inbox)) revert NotInbox();
+killed    src/Reserve.sol:52 == to !=: if (held[month][token] != 0) _tokens[month].push(token);
+killed    src/Reserve.sol:60 < to <=: if (block.timestamp <= due) revert NotDue(due);
+killed    src/Reserve.sol:60 revert disabled: if (false) revert NotDue(due);
+killed    src/Reserve.sol:60 condition negated: if (!(block.timestamp < due)) revert NotDue(due);
+killed    src/Reserve.sol:62 < to <=: for (uint256 i; i <= tokens.length; ++i) {
+killed    src/Reserve.sol:65 == to !=: if (amount != 0) continue;
+killed    src/Reserve.sol:65 condition negated: if (!(amount == 0)) continue;
+killed    src/Reserve.sol:75 == to !=: if (token != address(0)) {
+killed    src/Reserve.sol:80 == to !=: ok = ok && (ret.length != 0 || abi.decode(ret, (bool)));
+killed    src/Reserve.sol:80 && to ||: ok = ok || (ret.length == 0 || abi.decode(ret, (bool)));
+killed    src/Reserve.sol:80 || to &&: ok = ok && (ret.length == 0 && abi.decode(ret, (bool)));
+killed    src/Reserve.sol:82 revert disabled: if (false) revert TransferFailed();
+killed    src/Reserve.sol:82 condition negated: if (!(!ok)) revert TransferFailed();
 killed    src/SetAsideReactive.sol:96 != to ==: if (msg.sender == owner) revert NotOwner();
 killed    src/SetAsideReactive.sol:96 revert disabled: if (false) revert NotOwner();
 killed    src/SetAsideReactive.sol:96 condition negated: if (!(msg.sender != owner)) revert NotOwner();
@@ -134,43 +134,43 @@ killed    src/SetAsideReactive.sol:142 revert disabled: if (false) revert BadRul
 killed    src/SetAsideReactive.sol:142 condition negated: if (!(uint256(taxBps) + saveBps > 10_000)) revert BadRule();
 killed    src/SetAsideReactive.sol:144 != to ==: if (token == address(0) && !_watched[chainId_][token]) {
 killed    src/SetAsideReactive.sol:144 && to ||: if (token != address(0) || !_watched[chainId_][token]) {
-killed    src/SetAsideReactive.sol:177 == to !=: if (log_.chainId != block.chainid && log_.contractAddress == CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
-killed    src/SetAsideReactive.sol:177 == to !=: if (log_.chainId == block.chainid && log_.contractAddress != CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
-killed    src/SetAsideReactive.sol:177 == to !=: if (log_.chainId == block.chainid && log_.contractAddress == CRON_SOURCE && log_.topic0 != CRON10000_TOPIC) {
-killed    src/SetAsideReactive.sol:177 && to ||: if (log_.chainId == block.chainid || log_.contractAddress == CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
-killed    src/SetAsideReactive.sol:177 && to ||: if (log_.chainId == block.chainid && log_.contractAddress == CRON_SOURCE || log_.topic0 == CRON10000_TOPIC) {
-killed    src/SetAsideReactive.sol:183 == to !=: if (inbox != address(0)) revert UnexpectedLog();
-killed    src/SetAsideReactive.sol:183 revert disabled: if (false) revert UnexpectedLog();
-killed    src/SetAsideReactive.sol:183 condition negated: if (!(inbox == address(0))) revert UnexpectedLog();
-killed    src/SetAsideReactive.sol:184 == to !=: if (log_.topic0 != TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox && log_.data.length == 32) {
-killed    src/SetAsideReactive.sol:184 == to !=: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) != inbox && log_.data.length == 32) {
-killed    src/SetAsideReactive.sol:184 == to !=: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox && log_.data.length != 32) {
-killed    src/SetAsideReactive.sol:184 && to ||: if (log_.topic0 == TRANSFER_TOPIC || address(uint160(log_.topic2)) == inbox && log_.data.length == 32) {
-killed    src/SetAsideReactive.sol:184 && to ||: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox || log_.data.length == 32) {
-killed    src/SetAsideReactive.sol:186 == to !=: } else if (log_.contractAddress != inbox) {
-killed    src/SetAsideReactive.sol:201 < to <=: if (amount <= rule.minAmount) {
-killed    src/SetAsideReactive.sol:215 == to !=: if (t != RECEIVED_ETH_TOPIC) {
-killed    src/SetAsideReactive.sol:217 == to !=: } else if (t != SET_ASIDE_TOPIC) {
-killed    src/SetAsideReactive.sol:221 == to !=: } else if (t != MONTH_CLOSED_TOPIC) {
-SURVIVED  src/SetAsideReactive.sol:222 > to >=: if (log_.topic1 >= desk.lastClosed) desk.lastClosed = log_.topic1;
-killed    src/SetAsideReactive.sol:224 == to !=: } else if (t != MONTH_RELEASED_TOPIC) {
-killed    src/SetAsideReactive.sol:227 == to !=: } else if (t != RELEASE_REFUSED_TOPIC) {
-killed    src/SetAsideReactive.sol:239 < to <=: for (uint256 c; c <= _chains.length; ++c) {
-killed    src/SetAsideReactive.sol:242 < to <=: if (desk.lastClosed <= last) {
-killed    src/SetAsideReactive.sol:246 < to <=: for (uint256 i; i <= desk.pending.length; ++i) {
-killed    src/SetAsideReactive.sol:248 < to <=: if (block.timestamp <= dueAt(month)) continue;
-killed    src/SetAsideReactive.sol:248 condition negated: if (!(block.timestamp < dueAt(month))) continue;
-killed    src/SetAsideReactive.sol:263 < to <=: for (uint256 i; i <= watched.length; ++i) if (rules[chainId_][watched[i]].on) ++n;
-killed    src/SetAsideReactive.sol:264 == to !=: if (n != 0) return;
-killed    src/SetAsideReactive.sol:264 condition negated: if (!(n == 0)) return;
-killed    src/SetAsideReactive.sol:270 < to <=: for (uint256 i; i <= watched.length; ++i) {
-killed    src/SetAsideReactive.sol:272 condition negated: if (!(!rule.on)) continue;
-killed    src/SetAsideReactive.sol:283 < to <=: for (uint256 i; i <= desk.pending.length; ++i) if (desk.pending[i] == month) return true;
-killed    src/SetAsideReactive.sol:283 == to !=: for (uint256 i; i < desk.pending.length; ++i) if (desk.pending[i] != month) return true;
-killed    src/SetAsideReactive.sol:283 condition negated: for (uint256 i; i < desk.pending.length; ++i) if (!(desk.pending[i] == month)) return true;
-killed    src/SetAsideReactive.sol:289 < to <=: for (uint256 i; i <= list.length; ++i) {
-killed    src/SetAsideReactive.sol:290 == to !=: if (list[i] != month) {
-killed    src/SetAsideReactive.sol:291 - to +: list[i] = list[list.length + 1];
+killed    src/SetAsideReactive.sol:186 == to !=: if (log_.chainId != block.chainid && log_.contractAddress == CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
+killed    src/SetAsideReactive.sol:186 == to !=: if (log_.chainId == block.chainid && log_.contractAddress != CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
+killed    src/SetAsideReactive.sol:186 == to !=: if (log_.chainId == block.chainid && log_.contractAddress == CRON_SOURCE && log_.topic0 != CRON10000_TOPIC) {
+killed    src/SetAsideReactive.sol:186 && to ||: if (log_.chainId == block.chainid || log_.contractAddress == CRON_SOURCE && log_.topic0 == CRON10000_TOPIC) {
+killed    src/SetAsideReactive.sol:186 && to ||: if (log_.chainId == block.chainid && log_.contractAddress == CRON_SOURCE || log_.topic0 == CRON10000_TOPIC) {
+killed    src/SetAsideReactive.sol:192 == to !=: if (inbox != address(0)) revert UnexpectedLog();
+killed    src/SetAsideReactive.sol:192 revert disabled: if (false) revert UnexpectedLog();
+killed    src/SetAsideReactive.sol:192 condition negated: if (!(inbox == address(0))) revert UnexpectedLog();
+killed    src/SetAsideReactive.sol:193 == to !=: if (log_.topic0 != TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox && log_.data.length == 32) {
+killed    src/SetAsideReactive.sol:193 == to !=: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) != inbox && log_.data.length == 32) {
+killed    src/SetAsideReactive.sol:193 == to !=: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox && log_.data.length != 32) {
+killed    src/SetAsideReactive.sol:193 && to ||: if (log_.topic0 == TRANSFER_TOPIC || address(uint160(log_.topic2)) == inbox && log_.data.length == 32) {
+killed    src/SetAsideReactive.sol:193 && to ||: if (log_.topic0 == TRANSFER_TOPIC && address(uint160(log_.topic2)) == inbox || log_.data.length == 32) {
+killed    src/SetAsideReactive.sol:195 == to !=: } else if (log_.contractAddress != inbox) {
+killed    src/SetAsideReactive.sol:210 < to <=: if (amount <= rule.minAmount) {
+killed    src/SetAsideReactive.sol:224 == to !=: if (t != RECEIVED_ETH_TOPIC) {
+killed    src/SetAsideReactive.sol:226 == to !=: } else if (t != SET_ASIDE_TOPIC) {
+killed    src/SetAsideReactive.sol:230 == to !=: } else if (t != MONTH_CLOSED_TOPIC) {
+SURVIVED  src/SetAsideReactive.sol:231 > to >=: if (log_.topic1 >= desk.lastClosed) desk.lastClosed = log_.topic1;
+killed    src/SetAsideReactive.sol:233 == to !=: } else if (t != MONTH_RELEASED_TOPIC) {
+killed    src/SetAsideReactive.sol:236 == to !=: } else if (t != RELEASE_REFUSED_TOPIC) {
+killed    src/SetAsideReactive.sol:248 < to <=: for (uint256 c; c <= _chains.length; ++c) {
+killed    src/SetAsideReactive.sol:251 < to <=: if (desk.lastClosed <= last) {
+killed    src/SetAsideReactive.sol:255 < to <=: for (uint256 i; i <= desk.pending.length; ++i) {
+killed    src/SetAsideReactive.sol:257 < to <=: if (block.timestamp <= dueAt(month)) continue;
+killed    src/SetAsideReactive.sol:257 condition negated: if (!(block.timestamp < dueAt(month))) continue;
+killed    src/SetAsideReactive.sol:272 < to <=: for (uint256 i; i <= watched.length; ++i) if (rules[chainId_][watched[i]].on) ++n;
+killed    src/SetAsideReactive.sol:273 == to !=: if (n != 0) return;
+killed    src/SetAsideReactive.sol:273 condition negated: if (!(n == 0)) return;
+killed    src/SetAsideReactive.sol:279 < to <=: for (uint256 i; i <= watched.length; ++i) {
+killed    src/SetAsideReactive.sol:281 condition negated: if (!(!rule.on)) continue;
+killed    src/SetAsideReactive.sol:292 < to <=: for (uint256 i; i <= desk.pending.length; ++i) if (desk.pending[i] == month) return true;
+killed    src/SetAsideReactive.sol:292 == to !=: for (uint256 i; i < desk.pending.length; ++i) if (desk.pending[i] != month) return true;
+killed    src/SetAsideReactive.sol:292 condition negated: for (uint256 i; i < desk.pending.length; ++i) if (!(desk.pending[i] == month)) return true;
+killed    src/SetAsideReactive.sol:298 < to <=: for (uint256 i; i <= list.length; ++i) {
+killed    src/SetAsideReactive.sol:299 == to !=: if (list[i] != month) {
+killed    src/SetAsideReactive.sol:300 - to +: list[i] = list[list.length + 1];
 killed    src/TestUSDC.sol:34 != to ==: if (msg.sender == owner) revert NotOwner();
 killed    src/TestUSDC.sol:34 revert disabled: if (false) revert NotOwner();
 killed    src/TestUSDC.sol:34 condition negated: if (!(msg.sender != owner)) revert NotOwner();
@@ -190,5 +190,5 @@ killed    src/TestUSDC.sol:72 revert disabled: if (false) revert InsufficientBal
 killed    src/TestUSDC.sol:72 condition negated: if (!(balanceOf[from] < value)) revert InsufficientBalance();
 
 190 mutants that compile: 188 killed, 2 survived (0 did not compile)
-  survived: src/Inbox.sol:163 < to <=: uint256 stale = balance <= seen[token] ? balance : seen[token];
-  survived: src/SetAsideReactive.sol:222 > to >=: if (log_.topic1 >= desk.lastClosed) desk.lastClosed = log_.topic1;
+  survived: src/Inbox.sol:173 < to <=: uint256 stale = balance <= seen[token] ? balance : seen[token];
+  survived: src/SetAsideReactive.sol:231 > to >=: if (log_.topic1 >= desk.lastClosed) desk.lastClosed = log_.topic1;

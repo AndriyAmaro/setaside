@@ -6,8 +6,8 @@ arithmetic sign swapped, a condition negated, a revert disabled), runs `forge te
 test fails. A mutant that survives points at behavior no test pins down. Standard library only; run it on a copy
 of the repository, since it rewrites source files while it runs (each file is restored after its mutant).
 
-  python3 tools/mutate.py src/TallyReactive.sol src/PaperVault.sol     # prints each mutant and a summary
-  python3 tools/mutate.py --list src/PriceFeed.sol                     # only list the mutants
+  python3 tools/mutate.py src/*.sol                  # prints each mutant and a summary (docs/mutation.txt)
+  python3 tools/mutate.py --list src/Reserve.sol     # only list the mutants
 """
 import argparse
 import re
