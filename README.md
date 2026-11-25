@@ -9,7 +9,7 @@
 [![Inbox: Base Sepolia](https://img.shields.io/badge/Inbox-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x31C6b8ba3663C08FA837169bC06220f17D6c947c)
 [![Inbox: Ethereum Sepolia](https://img.shields.io/badge/Inbox-Ethereum%20Sepolia-4a5fc1)](https://sepolia.etherscan.io/address/0xE1D13BfD8CCcd433d708F1982AE39935873FD627)
 [![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
-[![Foundry: 53 tests and 5 invariants](https://img.shields.io/badge/Foundry-53%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
+[![Foundry: 56 tests and 5 invariants](https://img.shields.io/badge/Foundry-56%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
 [![Mutants: 188 of 190 killed, 2 equivalent](https://img.shields.io/badge/mutants-188%2F190%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
@@ -55,7 +55,7 @@
 | **Execution**: reactive transactions and callbacks on-chain | every payment is a loop of four transactions across Base Sepolia or Ethereum Sepolia and Lasna, each listed on the page; [the first payments](#the-first-payments-end-to-end) with their hashes, and `tools/pay.py` pays one from a terminal and prints its split |
 | **Integration**: the reactive contract does real work | it holds the rules and the books of every chain, decides each split, closes and releases the months by the clock, and retries what a callback lost; the Inbox only carries out its callbacks ([why a reactive contract](#why-this-needs-a-reactive-contract)) |
 | **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the accountant gets the month in reais at the Central Bank's PTAX rate, with a CSV |
-| **Craft**: readable code, a working demo, docs to follow | 53 Foundry tests and 5 invariants on both chains, 188 of 190 mutants killed (2 equivalent), CI on every push; `tools/check.py` rebuilds the books from public data ([check them yourself](#check-the-books-yourself)), and the page lets anyone [try it](#try-it) with test dollars |
+| **Craft**: readable code, a working demo, docs to follow | 56 Foundry tests and 5 invariants on both chains, 188 of 190 mutants killed (2 equivalent), CI on every push; `tools/check.py` rebuilds the books from public data ([check them yourself](#check-the-books-yourself)), and the page lets anyone [try it](#try-it) with test dollars |
 
 ## The problem
 
@@ -212,7 +212,7 @@ booked like any other, and `tools/check.py` reports it as covered by a later-tic
 
 ## Tested like it matters
 
-- **53 Foundry tests** (forge counts 54 with the invariant suite) drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
+- **56 Foundry tests** (forge counts 57 with the invariant suite) drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
   releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
   `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years. Ten of them
   ([`test/TwoChains.t.sol`](test/TwoChains.t.sol)) run two Inboxes with different rules: each chain splits by its
@@ -345,7 +345,7 @@ payments and the pause) and [v0](deployments/base_sepolia-v0.json) (the callback
 
 ```bash
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
-forge test                                     # 53 tests and 5 invariants, on one chain and on two
+forge test                                     # 56 tests and 5 invariants, on one chain and on two
 python3 tools/check.py                         # the books on both chains, from public chain data
 (cd services/worker && npm ci && npm test)     # the statement: the first live payments on both chains
 script/deploy.sh                               # your own, on both chains: needs a testnet key file (never printed)
