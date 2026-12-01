@@ -9,7 +9,7 @@
 [![Inbox: Base Sepolia](https://img.shields.io/badge/Inbox-Base%20Sepolia-0052ff)](https://sepolia.basescan.org/address/0x31C6b8ba3663C08FA837169bC06220f17D6c947c)
 [![Inbox: Ethereum Sepolia](https://img.shields.io/badge/Inbox-Ethereum%20Sepolia-4a5fc1)](https://sepolia.etherscan.io/address/0xE1D13BfD8CCcd433d708F1982AE39935873FD627)
 [![CI](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml/badge.svg)](https://github.com/AndriyAmaro/setaside/actions/workflows/ci.yml)
-[![Foundry: 56 tests and 5 invariants](https://img.shields.io/badge/Foundry-56%20tests%20%2B%205%20invariants-23784a)](#tested-like-it-matters)
+[![Foundry: 57 tests, incl. 5 invariants](https://img.shields.io/badge/Foundry-57%20tests%20(incl.%205%20invariants)-23784a)](#tested-like-it-matters)
 [![Mutants: 188 of 190 killed, 2 equivalent](https://img.shields.io/badge/mutants-188%2F190%20killed%20(2%20equivalent)-23784a)](#tested-like-it-matters)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
@@ -30,7 +30,7 @@
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
   <tr><td align="right"><b>4&nbsp;h</b></td><td>months on a demo calendar that runs the same contracts: a payment split, its month closed with the statement on-chain, and its tax released to the tax address, <a href="#the-whole-month-live-in-four-hours">live on 2026-11-17</a></td></tr>
-  <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for my accountant</td></tr>
+  <tr><td align="right"><b>R$</b></td><td>every payment priced in reais at the Central Bank's PTAX rate, with a CSV per month for the tax return</td></tr>
   <tr><td align="right"><b>2&nbsp;chains</b></td><td>one reactive contract keeps the books of an Inbox on Base Sepolia and one on Ethereum Sepolia: a prize lands on whichever chain the organizer pays from</td></tr>
   <tr><td align="right"><b>0</b></td><td>servers in the decision path: token transfers, the Inbox's own events and the network's clock drive everything</td></tr>
   <tr><td align="right"><b>1.7&nbsp;s</b></td><td>median from a payment landing to its split on Base Sepolia (8.5 blocks over 8 payments); on Ethereum Sepolia the split lands in the next block (4 of 5)</td></tr>
@@ -42,30 +42,31 @@
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/statement-dark.png">
   <img src="docs/img/statement-light.png" width="760" alt="The live statement page: an Inbox address to pay on Base Sepolia and one on Ethereum Sepolia, the try-it box (connect a wallet, take 100 test dollars, pay them to the Inbox), and the last payment, 10 tUSDC on Ethereum Sepolia: 27.50% locked as tax until 20 Dec, 20% to savings, 52.50% to spending, with the four transactions of the loop on Ethereum Sepolia and Reactive Lasna.">
 </picture>
-<br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: an Inbox per chain, every split, the reserve per month, and the CSV for the accountant.</sub>
+<br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: an Inbox per chain, every split, the reserve per month, and the CSV for the tax return.</sub>
 </p>
 
 ## What the judges asked for, and where it is
 
 | Asked for | Where it is |
 |:--|:--|
-| **Set It and Forget It**: a tool you'd actually keep running | it has run on its own since 2026-11-12 (on two chains since 2026-11-13), a clock tick about every 3 hours; November's statement goes on-chain at the first tick of December and its tax reserve is released after the 20th, with nobody pressing anything ([live statement](https://setaside.andrifullstackdev.workers.dev/)) |
-| **Set It and Forget It**: a clear personal purpose | my own income: hackathon prizes in crypto, and Brazil's monthly *carnê-leão*, whose money I must not spend first ([the problem](#the-problem)) |
+| **Set It and Forget It**: a tool you'd actually keep running | it has run on its own since 2026-11-12 (on two chains since 2026-11-13), a clock tick about every 3 hours; the clock closed November by itself at the first tick of December (2026-12-01, 01:56 UTC, on both chains: [Base Sepolia](https://sepolia.basescan.org/tx/0xb9813f8e970605142fb1d36b0bde5cd1f38503aeeedc61317a98b7ddbe3645e0), [Ethereum Sepolia](https://sepolia.etherscan.io/tx/0x6bf2fd28508edae30867d0ef54763e4b6877fd8d030aff397becb38ba937e2d1)), and its tax reserve is released after the 20th, with nobody pressing anything ([live statement](https://setaside.andrifullstackdev.workers.dev/)) |
+| **Set It and Forget It**: a clear personal purpose | my own money: the crypto hackathon prizes I compete for, and Brazil's monthly *carnê-leão*, whose money I must not spend first (testnets today) ([the problem](#the-problem)) |
 | **Set It and Forget It**: a creative take on event-driven logic | three kinds of events and no server: token transfers into an Inbox split the money, the Inbox's own events confirm it, and the network's clock closes months, releases the tax and splits a payment the contract missed ([live, 3 h later](#when-the-reactive-contract-runs-out-of-lreact)) |
 | **Set It and Forget It**: the month close and the release, by the clock alone | live on a four-hour-month demo of the same contracts: the clock closed the month with its statement on-chain and released its tax to the tax address ([the whole month in four hours](#the-whole-month-live-in-four-hours)); on the real calendar the first close is the first tick of December and the first release the first tick after December 20, and tests drive both to the second (`test_a_due_month_is_released_at_the_first_second_of_the_20th`, `test_the_clock_closes_and_releases_every_chain`) |
 | **Execution**: reactive transactions and callbacks on-chain | every payment is a loop of four transactions across Base Sepolia or Ethereum Sepolia and Lasna, each listed on the page; [the first payments](#the-first-payments-end-to-end) with their hashes, and `tools/pay.py` pays one from a terminal and prints its split |
 | **Integration**: the reactive contract does real work | it holds the rules and the books of every chain, decides each split, closes and releases the months by the clock, and retries what a callback lost; the Inbox only carries out its callbacks ([why a reactive contract](#why-this-needs-a-reactive-contract)) |
-| **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the accountant gets the month in reais at the Central Bank's PTAX rate, with a CSV |
-| **Craft**: readable code, a working demo, docs to follow | 56 Foundry tests and 5 invariants, on one chain and on two, 188 of 190 mutants killed (2 equivalent), CI on every push; `tools/check.py` rebuilds the books from public data ([check them yourself](#check-the-books-yourself)), and the page lets anyone [try it](#try-it) with test dollars |
+| **Usefulness**: a real problem | the tax is out of reach until it is due, savings happen without willpower, and the month comes in reais at the Central Bank's PTAX rate, with a CSV for the tax return |
+| **Craft**: readable code, a working demo, docs to follow | 57 Foundry tests, one of them a suite of 5 invariants, on one chain and on two, 188 of 190 mutants killed (2 equivalent), CI on every push; `tools/check.py` rebuilds the books from public data ([check them yourself](#check-the-books-yourself)), and the page lets anyone [try it](#try-it) with test dollars |
 
 ## The problem
 
-I am a freelance developer in Brazil, and more and more of my income arrives in crypto: hackathon prizes in
-stablecoins or network tokens, on whatever chain the organizer pays from. Part of every payment belongs to the tax
-office (monthly *carnê-leão*), and the classic mistake is to spend it before it is due.
+I am a developer in Brazil, and I compete in hackathons that pay their prizes in crypto: stablecoins or network
+tokens, on whatever chain the organizer pays from. SetAside is built to be in place before the first one lands. Part
+of such a payment belongs to the tax office (monthly *carnê-leão*), and the classic mistake is to spend it before it
+is due.
 
-**SetAside takes that mistake out of my hands.** I give organizers my **Inbox** address on their chain (one on Base
-Sepolia, one on Ethereum Sepolia), and every payment is split the moment it lands, by one reactive contract on
+**SetAside takes that mistake out of my hands** (on testnets today, with test money). An organizer gets my **Inbox** address on their chain (one on Base
+Sepolia, one on Ethereum Sepolia today), and every payment is split the moment it lands, by one reactive contract on
 Reactive Network (on Lasna, its testnet, where gas is paid in test REACT, lREACT), with no server and no button:
 
 - **27.5% tax**, locked in a **Reserve** until the tax is due. The Reserve has no owner and one rule: nothing leaves
@@ -74,10 +75,10 @@ Reactive Network (on Lasna, its testnet, where gas is paid in test REACT, lREACT
 - **The rest** to my spending wallet.
 
 The network's own clock does the monthly work: on the first tick of a month the last month's statement goes
-on-chain, and on the first tick after the 20th the reserve is released to the tax address. My accountant gets a
-statement in reais at the Central Bank's PTAX rate, with a CSV per month. From the tax wallet I sell the month's reserve for reais
+on-chain, and on the first tick after the 20th the reserve is released to the tax address. Each month's statement is in reais at the Central Bank's PTAX rate, with a CSV. On mainnet, the plan is to sell the month's
+reserve from the tax wallet for reais
 and pay the *carnê-leão* DARF (the federal tax payment slip), due on the last business day of the month
-after the income, for the amount the accountant computes;
+after the income, for the amount computed from the statement;
 27.5% is the top rate of the table, so on dollar income the reserve covers it and what is left over stays mine (a
 token whose price moves, such as ETH, can be worth less by the time it is sold).
 
@@ -127,7 +128,7 @@ split 1000 tUSDC in 7 blocks and 0.0015 ETH (0.0004125 ETH locked) about a secon
 
 ## The whole month, live in four hours
 
-A real month takes 50 days to show its payoff: November's statement goes on-chain on December 1 and its tax leaves
+A real month takes 50 days to show its payoff: November's statement went on-chain on December 1 ([below](#november-closed-by-the-clock-on-the-real-calendar)) and its tax leaves
 after December 20. So the same contracts also ran on a calendar of four-hour months, deployed apart and labeled as a
 demo ([`deployments/demo-fast.json`](deployments/demo-fast.json)). [`src/demo/FastMonths.sol`](src/demo/FastMonths.sol)
 overrides only the calendar: a month lasts four hours, and its tax is due 2 h 32 min into the next one, the place of
@@ -154,7 +155,22 @@ ok    124646 released 5500000 at 2026-11-17 15:18 UTC (due 2026-11-17) to 0x53f4
 ```
 
 The demo was switched off after the proof and its lREACT withdrawn. The two-chain deployment below is the one that
-keeps running, and its first real close and release come in December.
+keeps running, and closed its first real month on December 1 and releases it after December 20.
+
+## November closed by the clock, on the real calendar
+
+On 2026-12-01 the first clock tick of the month closed November on both chains, with nobody touching anything. It is
+the same code as the four-hour-month demo above, on the real calendar.
+
+| Chain | Time (UTC) | Step | Transaction |
+|:--|:--|:--|:--|
+| Base Sepolia | 01:56:34 | the clock tick closes November: its statement goes on-chain and the reserve stays locked | [`0xb9813f8e…`](https://sepolia.basescan.org/tx/0xb9813f8e970605142fb1d36b0bde5cd1f38503aeeedc61317a98b7ddbe3645e0) |
+| Ethereum Sepolia | 01:56:36 | the same tick, on the second chain | [`0x6bf2fd28…`](https://sepolia.etherscan.io/tx/0x6bf2fd28508edae30867d0ef54763e4b6877fd8d030aff397becb38ba937e2d1) |
+
+November's statement, as the [live page](https://setaside.andrifullstackdev.workers.dev/) shows it: on Base Sepolia 10
+payments, 160 tUSDC, of which 44 tax (locked), 32 savings and 84 to spend (R$ 808.27 at the Central Bank's PTAX rate);
+on Ethereum Sepolia 5 payments, 80 tUSDC, 22 tax, 16 savings and 42 to spend (R$ 404.14). The Reserves hold the 44 and
+the 22 tUSDC until after 2026-12-20, then release them only to the tax address.
 
 ## Why this needs a reactive contract
 
@@ -236,7 +252,7 @@ booked like any other, and `tools/check.py` reports it as covered by a later-tic
   tax early: the Reserve has no owner.
 - **27.5% is a reserve, not a tax bill.** It is the top rate of Brazil's monthly income tax table, used as a flat
   reserve so it covers the tax on dollar income (a token whose price moves, such as ETH, can lose value before it
-  is sold); the accountant computes the actual tax from the statement in reais, and the tax address is the wallet I
+  is sold); the actual tax is computed from the statement in reais, and the tax address is the wallet I
   pay it from.
 - **A release is all or nothing for a month.** If a token in the Reserve refused its transfer, that month's release
   would fail on every tick until the token allowed it. The two tokens in use, the test dollar and ETH, never refuse.
@@ -247,7 +263,7 @@ booked like any other, and `tools/check.py` reports it as covered by a later-tic
 
 ## Tested like it matters
 
-- **56 Foundry tests** (forge counts 57 with the invariant suite) drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
+- **57 Foundry tests** (56 plus the invariant suite, which counts as one) drive the loop end to end: splits, dust, rules switched off, the clock closing a month and
   releasing it to the second, a payment missed during a pause and the race with its own split, a token that returns
   `false` on transfer, forged logs, a release confirmed twice, and the calendar over 130 years. Ten of them
   ([`test/TwoChains.t.sol`](test/TwoChains.t.sol)) run two Inboxes with different rules: each chain splits by its
@@ -358,7 +374,7 @@ the events of every chain into a journal (a Durable Object), follows each paymen
 prices it in reais: the token's dollar price at the time, times the Central Bank's PTAX dollar buy rate for the last
 business day of the first half of the previous month (the rule for income received in foreign currency). It shows
 the reserve's lock and due date per month and chain, and serves a CSV per month with a chain column. It also tops up
-the reactive contract and each Inbox when they run low. The rates are for my accountant; SetAside does not compute
+the reactive contract and each Inbox when they run low. The rates are for the tax return; SetAside does not compute
 tax.
 
 ## Live on testnet
@@ -381,7 +397,7 @@ payments, and the first debt the Worker covered) and [v0](deployments/base_sepol
 
 ```bash
 git clone --recurse-submodules https://github.com/AndriyAmaro/setaside && cd setaside
-forge test                                     # 56 tests and 5 invariants, on one chain and on two
+forge test                                     # 57 tests (56 plus the suite of 5 invariants), on one chain and on two
 python3 tools/check.py                         # the books on both chains, from public chain data
 python3 tools/check.py --deployment demo-fast  # the four-hour-month demo, its release included
 (cd services/worker && npm ci && npm test)     # the statement: the first live payments on both chains
@@ -413,6 +429,6 @@ owns the contracts and is the spending address.
 ## Disclosure
 
 Built by Andri Amaro with the help of an AI coding agent, during the Reactive Omni Buildathon. Testnet only, with a
-test dollar. The statement is a record for an accountant, not tax advice.
+test dollar. The statement is a record for the tax return, not tax advice.
 
 License: [MIT](LICENSE).

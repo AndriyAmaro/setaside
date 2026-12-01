@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SetAside Statement</title>
-<meta name="description" content="SetAside: every payment to the Inbox is split by a Reactive Network contract the moment it lands: tax locked until it is due, savings, spending. The statement in reais, for the accountant.">
+<meta name="description" content="SetAside: every payment to the Inbox is split by a Reactive Network contract the moment it lands: tax locked until it is due, savings, spending. The statement in reais, for the tax return.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -102,7 +102,7 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
 <main>
   <header>
     <h1>SetAside</h1>
-    <p class="lede">My hackathon prizes arrive in crypto, on different chains, and part of each one belongs to the tax office. So every payment to my inbox is split the moment it lands, by a Reactive Network contract: the tax is locked until it is due, a share goes to savings, the rest is mine to spend.</p>
+    <p class="lede">Hackathons pay their prizes in crypto, on different chains, and part of each one belongs to the tax office. SetAside is my automation for that, running on testnets today. Every payment to my inbox is split the moment it lands, by a Reactive Network contract: the tax is locked until it is due, a share goes to savings, the rest is mine to spend.</p>
     <p class="small muted" id="fresh" aria-live="polite">Reading the chains…</p>
     <div class="inbox card" id="inboxes"><span class="muted">Reading the Inbox addresses…</span></div>
   </header>
@@ -138,7 +138,7 @@ footer { margin-top: 4rem; font-size: 0.875rem; color: var(--ink-2); }
 
   <section aria-labelledby="pay-title">
     <h2 id="pay-title">Every payment</h2>
-    <p class="muted">Reais at the Central Bank's PTAX dollar buy rate for the last business day of the first half of the previous month, the rule for income received in foreign currency. For my accountant; not tax advice.</p>
+    <p class="muted">Reais at the Central Bank's PTAX dollar buy rate for the last business day of the first half of the previous month, the rule for income received in foreign currency. For the tax return; not tax advice.</p>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -231,7 +231,7 @@ function renderMonths() {
         rate ? `Dollar at R$ ${data.ptax?.[m.month] ?? ""} (PTAX buy, ${rate}). ` : "",
         desks.filter((d) => d.closedTx).length ? el("span", {}, "Statement on-chain: ", ...desks.filter((d) => d.closedTx).flatMap((d, i) => [i ? ", " : "", tx(d.chain, d.closedTx, d.label)]), ". ") : "",
         desks.filter((d) => d.releasedTx).length ? el("span", {}, "Released: ", ...desks.filter((d) => d.releasedTx).flatMap((d, i) => [i ? ", " : "", tx(d.chain, d.releasedTx, d.label)]), ". ") : "",
-        el("a", { href: `/statement/${m.month}.csv` }, "Download the CSV for the accountant")));
+        el("a", { href: `/statement/${m.month}.csv` }, "Download the CSV for the tax return")));
   }));
 }
 
