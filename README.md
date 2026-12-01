@@ -26,6 +26,10 @@
 
 <br>
 
+**What it does, in four lines:** the tax can only ever go to the tax address, and only after the 20th of the next month; the network's own clock closes each
+month and puts its statement on-chain, with nobody pressing anything (November closed by itself on 2026-12-01, on both chains); a payment the contract missed
+is split by the clock a few ticks later; and the statement comes in reais at the Central Bank's PTAX rate, with a CSV per month.
+
 <table>
   <tr><td align="right"><b>27.5%</b></td><td>of every payment locked in a Reserve with no owner until the 20th of the next month, payable only to my tax address</td></tr>
   <tr><td align="right"><b>3&nbsp;h</b></td><td>for a payment the reactive contract skipped to be split anyway, by the network's clock alone, <a href="#when-the-reactive-contract-runs-out-of-lreact">live on Base Sepolia</a></td></tr>
@@ -44,6 +48,22 @@
 </picture>
 <br><sub>The <a href="https://setaside.andrifullstackdev.workers.dev/">live statement</a>: an Inbox per chain, every split, the reserve per month, and the CSV for the tax return.</sub>
 </p>
+
+## Check it in 10 minutes
+
+1. **Pay it yourself, with no wallet.** Open the [live statement](https://setaside.andrifullstackdev.workers.dev/) and press **Pay 10 tUSDC for me**: a funding wallet pays 10 test dollars into the
+   Base Sepolia Inbox and the page shows the payment and its split, usually within two seconds (one press a minute, ten a day for everyone). With a wallet of your own, the *Try it* box pays 100.
+2. **November, closed by the clock.** At the first tick of December, 2026-12-01, the network's clock closed November on both chains: Base Sepolia
+   [`0xb9813f8e…`](https://sepolia.basescan.org/tx/0xb9813f8e970605142fb1d36b0bde5cd1f38503aeeedc61317a98b7ddbe3645e0) at 01:56:34 UTC and Ethereum Sepolia
+   [`0x6bf2fd28…`](https://sepolia.etherscan.io/tx/0x6bf2fd28508edae30867d0ef54763e4b6877fd8d030aff397becb38ba937e2d1) at 01:56:36 UTC; the statement lines are in [November closed by the clock](#november-closed-by-the-clock-on-the-real-calendar).
+3. **Rebuild the books from public data.** `python3 tools/check.py` (standard library, no key, a few minutes) checks that every split adds up and moved as booked, that each Reserve holds what was held minus what was
+   released, that nothing left early, and that every payment is accounted for: *all checks passed* on 2026-12-01, output in [`docs/check-2026-12-01.txt`](docs/check-2026-12-01.txt).
+4. **Contracts:** the reactive contract [`0x43cA0277…`](https://lasna.reactscan.net/address/0x43cA027708bf3252dAE69e02c4CFe469cC3e0f1c) on Reactive Lasna; on each chain an Inbox and its Reserve
+   (the [page](https://setaside.andrifullstackdev.workers.dev/) lists all addresses).
+5. **Two payers.** Payments come from two different wallets: the testnet wallet that runs `tools/pay.py` and the funding wallet behind the button (the *From* column of the statement shows both).
+
+**Limits, stated plainly.** This runs on testnets only, with a test dollar (tUSDC) that anyone can mint; no prize has reached the Inbox yet, SetAside is built to be in place before the first one does. The 27.5% is a flat reserve, not a tax bill,
+and the statement is a record for the tax return, not tax advice. A funding wallet that owns nothing keeps the contracts paid in test gas, and the owner key never reaches the server. Everything about running it on mainnet is in [Going live](#going-live).
 
 ## What the judges asked for, and where it is
 

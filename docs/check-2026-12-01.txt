@@ -1,0 +1,48 @@
+== Base Sepolia ==
+1. Splits add up and their money moved
+ok    split 0x51d6d2da… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
+ok    split 0x446db4ed… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x8d87d3ec… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x1565e0f4… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x6d829e48… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    later-tick split 0x286fcb96… tUSDC: 20000000 = 5500000 tax + 4000000 saved + 10500000 spent, moved as booked
+ok    split 0x0f769e0c… tUSDC: 20000000 = 5500000 tax + 4000000 saved + 10500000 spent, moved as booked
+ok    split 0xa6f2fbf1… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x2cf6f655… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x3621340f… tUSDC: 20000000 = 5500000 tax + 4000000 saved + 10500000 spent, moved as booked
+2. The Reserve holds what was held minus what was released
+ok    tUSDC: held - released = 44000000, Reserve balance 44000000
+3. Releases came on or after the due date and paid only the tax address
+      no release yet (the first is due on the 20th of the month after the first split)
+4. Every payment into the Inbox was split, refused and reported, covered later, or left as dust
+ok    tUSDC payment 0xe593c99e… at 2026-11-13 17:52 UTC: split
+ok    tUSDC payment 0x0b6f976f… at 2026-11-13 18:03 UTC: split
+ok    tUSDC payment 0xb49bfdce… at 2026-11-13 18:04 UTC: split
+ok    tUSDC payment 0x1a6e8d5a… at 2026-11-13 18:04 UTC: split
+ok    tUSDC payment 0xd760c064… at 2026-11-13 18:05 UTC: split
+ok    tUSDC payment 0x8255412a… at 2026-11-14 16:05 UTC: covered by a later-tick split
+ok    tUSDC payment 0xaecbc9eb… at 2026-11-15 18:02 UTC: split
+ok    tUSDC payment 0x198b9744… at 2026-11-16 19:16 UTC: split
+ok    tUSDC payment 0xdbd0f207… at 2026-11-16 19:18 UTC: split
+ok    tUSDC payment 0xb9d06791… at 2026-11-26 01:34 UTC: split
+
+== Ethereum Sepolia ==
+1. Splits add up and their money moved
+ok    split 0xa4ff93a9… tUSDC: 40000000 = 11000000 tax + 8000000 saved + 21000000 spent, moved as booked
+ok    split 0x09271f5c… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x578a500a… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x5b02f8aa… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+ok    split 0x9f401fb8… tUSDC: 10000000 = 2750000 tax + 2000000 saved + 5250000 spent, moved as booked
+2. The Reserve holds what was held minus what was released
+ok    tUSDC: held - released = 22000000, Reserve balance 22000000
+3. Releases came on or after the due date and paid only the tax address
+      no release yet (the first is due on the 20th of the month after the first split)
+4. Every payment into the Inbox was split, refused and reported, covered later, or left as dust
+ok    tUSDC payment 0xe559b6b4… at 2026-11-13 17:53 UTC: split
+ok    tUSDC payment 0xe01d8c11… at 2026-11-13 18:03 UTC: split
+ok    tUSDC payment 0x1f0bad70… at 2026-11-13 18:04 UTC: split
+ok    tUSDC payment 0xf5a290e8… at 2026-11-13 18:05 UTC: split
+ok    tUSDC payment 0x1de11199… at 2026-11-13 18:05 UTC: split
+
+all checks passed
+exit=0
